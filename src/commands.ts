@@ -4,6 +4,7 @@ export interface CommandDef {
   path: V3Path;
   description: string;
   rows?: string;
+  renamedParams?: Record<string, string>;
   checkParams?: (params: Record<string, unknown>) => string | null;
 }
 
@@ -38,6 +39,7 @@ export const commandDefs: CommandDef[] = [
   },
   {
     path: "/v3/company",
+    renamedParams: { fundingData: "funding", exitData: "exits" },
     description: ["Look up a company by its LinkedIn company or showcase page URL (--url).", SECTIONS, FRESHNESS].join(" "),
   },
   {

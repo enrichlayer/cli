@@ -11,7 +11,7 @@ const CLI_PATH = fileURLToPath(new URL("../build/cli.js", import.meta.url));
 const NOT_RUN = /^(npm|npx|export|git|cd|node)\b/;
 
 const ANSWERS = {
-  "/v3/person": { fullName: "Jane Example", headline: "CTO", location: { city: "Austin" }, experience: { work: [{ title: "CTO" }] } },
+  "/v3/person": { fullName: "Jane Example", headline: "CTO", location: { city: "Austin" }, experience: [{ title: "CTO" }] },
   "/v3/company": { name: "Acme", funding: { rounds: [] } },
   "/v3/company/search": [{ companyName: "Acme", domain: { resolved: "acme.com" } }],
   "/v3/company/logo": [{ companyName: "Acme", logoUrl: "https://example.com/acme.png" }],

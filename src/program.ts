@@ -48,6 +48,25 @@ export function splitAssignments(args: string[]): string[] {
   });
 }
 
+function list(items: string[]): string {
+  return items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}` : items.join("");
+}
+
+/** The refusal for flags a command had under another name, taken from the arguments as they were typed, before any parsing. */
+export function renamedFlagsProblem(args: string[]): string | null {
+  const [command, ...rest] = args;
+  const def = commandDefs.find((candidate) => commandName(candidate.path) === command);
+  const end = rest.indexOf("--");
+  const given = new Set(end === -1 ? rest : rest.slice(0, end));
+  const renamed = Object.entries(def?.renamedParams ?? {})
+    .map(([was, now]) => [`--${flagFor(was)}`, `--${flagFor(now)}`])
+    .filter(([was]) => given.has(was));
+  if (renamed.length === 0) return null;
+  const flags = renamed.map(([was]) => was);
+  const renames = renamed.map(([was, now]) => `${was} is now ${now}`);
+  return `${list(flags)} ${flags.length === 1 ? "is not a flag" : "are not flags"} of ${command}; ${list(renames)}. Nothing was looked up or charged.`;
+}
+
 function isSection(param: V3Param): boolean {
   return param.enum !== undefined && [...param.enum].sort().join() === "exclude,include" && param.default === "exclude";
 }
