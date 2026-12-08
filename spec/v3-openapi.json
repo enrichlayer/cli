@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Enrich Layer API v3",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "description": "Successful requests consume API credits. Failed requests (4xx/5xx) are not charged.",
     "contact": {
       "name": "Enrich Layer support",
@@ -31,6 +31,10 @@
     {
       "name": "email",
       "description": "Email discovery and validation."
+    },
+    {
+      "name": "requests",
+      "description": "Asynchronous profile requests."
     }
   ],
   "paths": {
@@ -135,7 +139,7 @@
             "name": "socialLink",
             "in": "query",
             "required": false,
-            "description": "Include the social profile URLs, returned in the `contactInformation.socialLinks` section, along with the corresponding usernames in the `slug` section.",
+            "description": "Include the social profile URLs, returned in the `contactInformation.socialLinks` section, along with the corresponding usernames in the `slug` section and the personal website in `websiteUrl`.",
             "example": "include",
             "schema": {
               "default": "exclude",
@@ -165,7 +169,7 @@
             "name": "personalEmail",
             "in": "query",
             "required": false,
-            "description": "Include personal emails, returned in the `contactInformation.emails.personal` section.",
+            "description": "Include personal emails, returned in `contactInformation.emails` with type \"personal\".",
             "example": "include",
             "schema": {
               "default": "exclude",
@@ -180,7 +184,7 @@
             "name": "workEmail",
             "in": "query",
             "required": false,
-            "description": "Include work emails, returned in the `contactInformation.emails.work` section.",
+            "description": "Include work emails, returned in `contactInformation.emails` with type \"work\".",
             "example": "include",
             "schema": {
               "default": "exclude",
@@ -195,7 +199,7 @@
             "name": "careerInsight",
             "in": "query",
             "required": false,
-            "description": "Include the estimated salary, seniority, and inferred skills, returned in the `careerInsight` section.",
+            "description": "Include the estimated salary, seniority and the skills listed on the profile, returned in the `careerInsight` section.",
             "example": "include",
             "schema": {
               "default": "exclude",
@@ -264,72 +268,6 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "summary": {
-                      "type": "object",
-                      "properties": {
-                        "fullName": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "profileImage": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "jobTitle": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "currentCompanies": {
-                          "type": "array",
-                          "items": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          }
-                        },
-                        "location": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        }
-                      },
-                      "required": [
-                        "fullName",
-                        "profileImage",
-                        "jobTitle",
-                        "currentCompanies",
-                        "location"
-                      ],
-                      "additionalProperties": false
-                    },
                     "slug": {
                       "type": "object",
                       "properties": {
@@ -535,7 +473,7 @@
                         }
                       ]
                     },
-                    "headlineTimeseries": {
+                    "headlineOverTime": {
                       "type": "array",
                       "items": {
                         "type": "object",
@@ -571,7 +509,32 @@
                         }
                       ]
                     },
+                    "currentCompanies": {
+                      "description": "Names of the employers in every ongoing position.",
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
                     "about": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "websiteUrl": {
+                      "description": "Personal website listed on the profile; filled when socialLink is included.",
                       "anyOf": [
                         {
                           "type": "string"
@@ -705,15 +668,36 @@
                       "additionalProperties": false
                     },
                     "experience": {
-                      "type": "object",
-                      "properties": {
-                        "work": {
-                          "type": "array",
-                          "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "startDate": {
+                            "description": "Date as precise as the source gives it: YYYY, YYYY-MM or YYYY-MM-DD.",
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "endDate": {
+                            "description": "Date as precise as the source gives it: YYYY, YYYY-MM or YYYY-MM-DD.",
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "company": {
                             "type": "object",
                             "properties": {
-                              "startDate": {
-                                "description": "Date as precise as the source gives it: YYYY, YYYY-MM or YYYY-MM-DD.",
+                              "name": {
                                 "anyOf": [
                                   {
                                     "type": "string"
@@ -723,441 +707,283 @@
                                   }
                                 ]
                               },
-                              "endDate": {
-                                "description": "Date as precise as the source gives it: YYYY, YYYY-MM or YYYY-MM-DD.",
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "companyName": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "companyInfo": {
-                                "anyOf": [
-                                  {
-                                    "type": "object",
-                                    "properties": {
-                                      "linkedin": {
-                                        "anyOf": [
-                                          {
-                                            "type": "object",
-                                            "properties": {
-                                              "slug": {
-                                                "anyOf": [
-                                                  {
-                                                    "type": "string"
-                                                  },
-                                                  {
-                                                    "type": "null"
-                                                  }
-                                                ]
-                                              },
-                                              "companyId": {
-                                                "anyOf": [
-                                                  {
-                                                    "type": "number"
-                                                  },
-                                                  {
-                                                    "type": "null"
-                                                  }
-                                                ]
-                                              },
-                                              "logoUrl": {
-                                                "anyOf": [
-                                                  {
-                                                    "type": "string"
-                                                  },
-                                                  {
-                                                    "type": "null"
-                                                  }
-                                                ]
-                                              },
-                                              "website": {
-                                                "anyOf": [
-                                                  {
-                                                    "type": "string"
-                                                  },
-                                                  {
-                                                    "type": "null"
-                                                  }
-                                                ]
-                                              },
-                                              "industries": {
-                                                "anyOf": [
-                                                  {
-                                                    "type": "array",
-                                                    "items": {
-                                                      "type": "string"
-                                                    }
-                                                  },
-                                                  {
-                                                    "type": "null"
-                                                  }
-                                                ]
-                                              }
-                                            },
-                                            "required": [
-                                              "slug",
-                                              "companyId",
-                                              "logoUrl",
-                                              "website",
-                                              "industries"
-                                            ],
-                                            "additionalProperties": false
-                                          },
-                                          {
-                                            "type": "null"
-                                          }
-                                        ]
+                              "slug": {
+                                "type": "object",
+                                "properties": {
+                                  "linkedin": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
                                       },
-                                      "facebook": {
-                                        "anyOf": [
-                                          {
-                                            "type": "object",
-                                            "properties": {
-                                              "slug": {
-                                                "anyOf": [
-                                                  {
-                                                    "type": "string"
-                                                  },
-                                                  {
-                                                    "type": "null"
-                                                  }
-                                                ]
-                                              },
-                                              "companyId": {
-                                                "anyOf": [
-                                                  {
-                                                    "type": "number"
-                                                  },
-                                                  {
-                                                    "type": "null"
-                                                  }
-                                                ]
-                                              },
-                                              "logoUrl": {
-                                                "anyOf": [
-                                                  {
-                                                    "type": "string"
-                                                  },
-                                                  {
-                                                    "type": "null"
-                                                  }
-                                                ]
-                                              },
-                                              "website": {
-                                                "anyOf": [
-                                                  {
-                                                    "type": "string"
-                                                  },
-                                                  {
-                                                    "type": "null"
-                                                  }
-                                                ]
-                                              },
-                                              "industries": {
-                                                "anyOf": [
-                                                  {
-                                                    "type": "array",
-                                                    "items": {
-                                                      "type": "string"
-                                                    }
-                                                  },
-                                                  {
-                                                    "type": "null"
-                                                  }
-                                                ]
-                                              }
-                                            },
-                                            "required": [
-                                              "slug",
-                                              "companyId",
-                                              "logoUrl",
-                                              "website",
-                                              "industries"
-                                            ],
-                                            "additionalProperties": false
-                                          },
-                                          {
-                                            "type": "null"
-                                          }
-                                        ]
-                                      },
-                                      "crunchbase": {
-                                        "anyOf": [
-                                          {
-                                            "type": "object",
-                                            "properties": {
-                                              "slug": {
-                                                "anyOf": [
-                                                  {
-                                                    "type": "string"
-                                                  },
-                                                  {
-                                                    "type": "null"
-                                                  }
-                                                ]
-                                              },
-                                              "companyId": {
-                                                "anyOf": [
-                                                  {
-                                                    "type": "number"
-                                                  },
-                                                  {
-                                                    "type": "null"
-                                                  }
-                                                ]
-                                              },
-                                              "logoUrl": {
-                                                "anyOf": [
-                                                  {
-                                                    "type": "string"
-                                                  },
-                                                  {
-                                                    "type": "null"
-                                                  }
-                                                ]
-                                              },
-                                              "website": {
-                                                "anyOf": [
-                                                  {
-                                                    "type": "string"
-                                                  },
-                                                  {
-                                                    "type": "null"
-                                                  }
-                                                ]
-                                              },
-                                              "industries": {
-                                                "anyOf": [
-                                                  {
-                                                    "type": "array",
-                                                    "items": {
-                                                      "type": "string"
-                                                    }
-                                                  },
-                                                  {
-                                                    "type": "null"
-                                                  }
-                                                ]
-                                              }
-                                            },
-                                            "required": [
-                                              "slug",
-                                              "companyId",
-                                              "logoUrl",
-                                              "website",
-                                              "industries"
-                                            ],
-                                            "additionalProperties": false
-                                          },
-                                          {
-                                            "type": "null"
-                                          }
-                                        ]
-                                      },
-                                      "twitter": {
-                                        "anyOf": [
-                                          {
-                                            "type": "object",
-                                            "properties": {
-                                              "slug": {
-                                                "anyOf": [
-                                                  {
-                                                    "type": "string"
-                                                  },
-                                                  {
-                                                    "type": "null"
-                                                  }
-                                                ]
-                                              },
-                                              "companyId": {
-                                                "anyOf": [
-                                                  {
-                                                    "type": "number"
-                                                  },
-                                                  {
-                                                    "type": "null"
-                                                  }
-                                                ]
-                                              },
-                                              "logoUrl": {
-                                                "anyOf": [
-                                                  {
-                                                    "type": "string"
-                                                  },
-                                                  {
-                                                    "type": "null"
-                                                  }
-                                                ]
-                                              },
-                                              "website": {
-                                                "anyOf": [
-                                                  {
-                                                    "type": "string"
-                                                  },
-                                                  {
-                                                    "type": "null"
-                                                  }
-                                                ]
-                                              },
-                                              "industries": {
-                                                "anyOf": [
-                                                  {
-                                                    "type": "array",
-                                                    "items": {
-                                                      "type": "string"
-                                                    }
-                                                  },
-                                                  {
-                                                    "type": "null"
-                                                  }
-                                                ]
-                                              }
-                                            },
-                                            "required": [
-                                              "slug",
-                                              "companyId",
-                                              "logoUrl",
-                                              "website",
-                                              "industries"
-                                            ],
-                                            "additionalProperties": false
-                                          },
-                                          {
-                                            "type": "null"
-                                          }
-                                        ]
+                                      {
+                                        "type": "null"
                                       }
+                                    ]
+                                  },
+                                  "twitter": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "facebook": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "crunchbase": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "linkedin",
+                                  "twitter",
+                                  "facebook",
+                                  "crunchbase"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "url": {
+                                "description": "Profile URL of the organization.",
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "websiteUrl": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "industries": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "anyOf": [
+                                        {
+                                          "type": "number"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
                                     },
-                                    "required": [
-                                      "linkedin",
-                                      "facebook",
-                                      "crunchbase",
-                                      "twitter"
-                                    ],
-                                    "additionalProperties": false
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "title": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "description": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "location": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "seniority": {
-                                "anyOf": [
-                                  {
-                                    "type": "array",
-                                    "items": {
+                                    "value": {
                                       "type": "string"
+                                    },
+                                    "primary": {
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
                                     }
                                   },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "isDecisionMaker": {
-                                "anyOf": [
-                                  {
-                                    "type": "boolean"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "employmentType": {
-                                "anyOf": [
-                                  {
-                                    "type": "array",
-                                    "items": {
-                                      "type": "string"
-                                    }
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "jobFunction": {
-                                "anyOf": [
-                                  {
-                                    "type": "array",
-                                    "items": {
-                                      "type": "string"
-                                    }
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
+                                  "required": [
+                                    "id",
+                                    "value",
+                                    "primary"
+                                  ],
+                                  "additionalProperties": false
+                                }
                               }
                             },
                             "required": [
-                              "startDate",
-                              "endDate",
-                              "companyName",
-                              "companyInfo",
-                              "title",
-                              "description",
-                              "location",
-                              "seniority",
-                              "isDecisionMaker",
-                              "employmentType",
-                              "jobFunction"
+                              "name",
+                              "slug",
+                              "url",
+                              "websiteUrl",
+                              "industries"
                             ],
                             "additionalProperties": false
+                          },
+                          "title": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "description": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "location": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "logoUrl": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "seniority": {
+                            "anyOf": [
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "isDecisionMaker": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "employmentType": {
+                            "anyOf": [
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "jobFunction": {
+                            "anyOf": [
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
-                        "volunteer": {
-                          "type": "array",
-                          "items": {
+                        "required": [
+                          "startDate",
+                          "endDate",
+                          "company",
+                          "title",
+                          "description",
+                          "location",
+                          "logoUrl",
+                          "seniority",
+                          "isDecisionMaker",
+                          "employmentType",
+                          "jobFunction"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "volunteering": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "startDate": {
+                            "description": "Date as precise as the source gives it: YYYY, YYYY-MM or YYYY-MM-DD.",
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "endDate": {
+                            "description": "Date as precise as the source gives it: YYYY, YYYY-MM or YYYY-MM-DD.",
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "title": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "cause": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "organization": {
                             "type": "object",
                             "properties": {
-                              "startDate": {
-                                "description": "Date as precise as the source gives it: YYYY, YYYY-MM or YYYY-MM-DD.",
+                              "name": {
                                 "anyOf": [
                                   {
                                     "type": "string"
@@ -1167,117 +993,60 @@
                                   }
                                 ]
                               },
-                              "endDate": {
-                                "description": "Date as precise as the source gives it: YYYY, YYYY-MM or YYYY-MM-DD.",
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "title": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "cause": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "organization": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "organizationId": {
-                                "anyOf": [
-                                  {
-                                    "type": "object",
-                                    "properties": {
-                                      "linkedinId": {
-                                        "anyOf": [
-                                          {
-                                            "type": "string"
-                                          },
-                                          {
-                                            "type": "null"
-                                          }
-                                        ]
+                              "slug": {
+                                "type": "object",
+                                "properties": {
+                                  "linkedin": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
                                       },
-                                      "crunchbaseId": {
-                                        "anyOf": [
-                                          {
-                                            "type": "string"
-                                          },
-                                          {
-                                            "type": "null"
-                                          }
-                                        ]
-                                      },
-                                      "facebookId": {
-                                        "anyOf": [
-                                          {
-                                            "type": "string"
-                                          },
-                                          {
-                                            "type": "null"
-                                          }
-                                        ]
-                                      },
-                                      "twitterId": {
-                                        "anyOf": [
-                                          {
-                                            "type": "string"
-                                          },
-                                          {
-                                            "type": "null"
-                                          }
-                                        ]
+                                      {
+                                        "type": "null"
                                       }
-                                    },
-                                    "required": [
-                                      "linkedinId",
-                                      "crunchbaseId",
-                                      "facebookId",
-                                      "twitterId"
-                                    ],
-                                    "additionalProperties": false
+                                    ]
                                   },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "description": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
+                                  "twitter": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   },
-                                  {
-                                    "type": "null"
+                                  "facebook": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "crunchbase": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
-                                ]
+                                },
+                                "required": [
+                                  "linkedin",
+                                  "twitter",
+                                  "facebook",
+                                  "crunchbase"
+                                ],
+                                "additionalProperties": false
                               },
-                              "logoUrl": {
+                              "url": {
+                                "description": "Profile URL of the organization.",
                                 "anyOf": [
                                   {
                                     "type": "string"
@@ -1289,24 +1058,44 @@
                               }
                             },
                             "required": [
-                              "startDate",
-                              "endDate",
-                              "title",
-                              "cause",
-                              "organization",
-                              "organizationId",
-                              "description",
-                              "logoUrl"
+                              "name",
+                              "slug",
+                              "url"
                             ],
                             "additionalProperties": false
+                          },
+                          "description": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "logoUrl": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
-                        }
-                      },
-                      "required": [
-                        "work",
-                        "volunteer"
-                      ],
-                      "additionalProperties": false
+                        },
+                        "required": [
+                          "startDate",
+                          "endDate",
+                          "title",
+                          "cause",
+                          "organization",
+                          "description",
+                          "logoUrl"
+                        ],
+                        "additionalProperties": false
+                      }
                     },
                     "education": {
                       "type": "array",
@@ -1356,21 +1145,22 @@
                             ]
                           },
                           "school": {
-                            "anyOf": [
-                              {
-                                "type": "string"
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "schoolId": {
-                            "anyOf": [
-                              {
+                              "slug": {
                                 "type": "object",
                                 "properties": {
-                                  "linkedinId": {
+                                  "linkedin": {
                                     "anyOf": [
                                       {
                                         "type": "string"
@@ -1380,7 +1170,7 @@
                                       }
                                     ]
                                   },
-                                  "crunchbaseId": {
+                                  "twitter": {
                                     "anyOf": [
                                       {
                                         "type": "string"
@@ -1390,7 +1180,7 @@
                                       }
                                     ]
                                   },
-                                  "facebookId": {
+                                  "facebook": {
                                     "anyOf": [
                                       {
                                         "type": "string"
@@ -1400,7 +1190,7 @@
                                       }
                                     ]
                                   },
-                                  "twitterId": {
+                                  "crunchbase": {
                                     "anyOf": [
                                       {
                                         "type": "string"
@@ -1412,17 +1202,31 @@
                                   }
                                 },
                                 "required": [
-                                  "linkedinId",
-                                  "crunchbaseId",
-                                  "facebookId",
-                                  "twitterId"
+                                  "linkedin",
+                                  "twitter",
+                                  "facebook",
+                                  "crunchbase"
                                 ],
                                 "additionalProperties": false
                               },
-                              {
-                                "type": "null"
+                              "url": {
+                                "description": "Profile URL of the organization.",
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
-                            ]
+                            },
+                            "required": [
+                              "name",
+                              "slug",
+                              "url"
+                            ],
+                            "additionalProperties": false
                           },
                           "description": {
                             "anyOf": [
@@ -1471,7 +1275,6 @@
                           "fieldOfStudy",
                           "degreeName",
                           "school",
-                          "schoolId",
                           "description",
                           "logoUrl",
                           "grade",
@@ -1530,25 +1333,23 @@
                               }
                             ]
                           },
-                          "authority": {
-                            "type": "string"
-                          },
-                          "url": {
-                            "anyOf": [
-                              {
-                                "type": "string"
+                          "organization": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "organizationId": {
-                            "anyOf": [
-                              {
+                              "slug": {
                                 "type": "object",
                                 "properties": {
-                                  "linkedinId": {
+                                  "linkedin": {
                                     "anyOf": [
                                       {
                                         "type": "string"
@@ -1558,7 +1359,7 @@
                                       }
                                     ]
                                   },
-                                  "crunchbaseId": {
+                                  "twitter": {
                                     "anyOf": [
                                       {
                                         "type": "string"
@@ -1568,7 +1369,7 @@
                                       }
                                     ]
                                   },
-                                  "facebookId": {
+                                  "facebook": {
                                     "anyOf": [
                                       {
                                         "type": "string"
@@ -1578,7 +1379,7 @@
                                       }
                                     ]
                                   },
-                                  "twitterId": {
+                                  "crunchbase": {
                                     "anyOf": [
                                       {
                                         "type": "string"
@@ -1590,19 +1391,33 @@
                                   }
                                 },
                                 "required": [
-                                  "linkedinId",
-                                  "crunchbaseId",
-                                  "facebookId",
-                                  "twitterId"
+                                  "linkedin",
+                                  "twitter",
+                                  "facebook",
+                                  "crunchbase"
                                 ],
                                 "additionalProperties": false
                               },
-                              {
-                                "type": "null"
+                              "url": {
+                                "description": "Profile URL of the organization.",
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
-                            ]
+                            },
+                            "required": [
+                              "name",
+                              "slug",
+                              "url"
+                            ],
+                            "additionalProperties": false
                           },
-                          "organizationUrl": {
+                          "url": {
                             "anyOf": [
                               {
                                 "type": "string"
@@ -1619,10 +1434,8 @@
                           "name",
                           "licenseNumber",
                           "displaySource",
-                          "authority",
-                          "url",
-                          "organizationId",
-                          "organizationUrl"
+                          "organization",
+                          "url"
                         ],
                         "additionalProperties": false
                       }
@@ -1882,6 +1695,148 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "publications": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              },
+                              "publisher": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "publishedDate": {
+                                "description": "Date as precise as the source gives it: YYYY, YYYY-MM or YYYY-MM-DD.",
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "description": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "url": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "title",
+                              "publisher",
+                              "publishedDate",
+                              "description",
+                              "url"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "patents": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              },
+                              "issuer": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "issuedDate": {
+                                "description": "Date as precise as the source gives it: YYYY, YYYY-MM or YYYY-MM-DD.",
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "description": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "applicationNumber": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "patentNumber": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "url": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "title",
+                              "issuer",
+                              "issuedDate",
+                              "description",
+                              "applicationNumber",
+                              "patentNumber",
+                              "url"
+                            ],
+                            "additionalProperties": false
+                          }
                         }
                       },
                       "required": [
@@ -1889,151 +1844,11 @@
                         "honorsAwards",
                         "courses",
                         "projects",
-                        "testScores"
+                        "testScores",
+                        "publications",
+                        "patents"
                       ],
                       "additionalProperties": false
-                    },
-                    "publications": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "title": {
-                            "type": "string"
-                          },
-                          "publisher": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "publishedDate": {
-                            "description": "Date as precise as the source gives it: YYYY, YYYY-MM or YYYY-MM-DD.",
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "description": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "url": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          }
-                        },
-                        "required": [
-                          "title",
-                          "publisher",
-                          "publishedDate",
-                          "description",
-                          "url"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "patents": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "title": {
-                            "type": "string"
-                          },
-                          "issuer": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "issuedDate": {
-                            "description": "Date as precise as the source gives it: YYYY, YYYY-MM or YYYY-MM-DD.",
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "description": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "applicationNumber": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "patentNumber": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "url": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          }
-                        },
-                        "required": [
-                          "title",
-                          "issuer",
-                          "issuedDate",
-                          "description",
-                          "applicationNumber",
-                          "patentNumber",
-                          "url"
-                        ],
-                        "additionalProperties": false
-                      }
                     },
                     "contactInformation": {
                       "anyOf": [
@@ -2041,137 +1856,82 @@
                           "type": "object",
                           "properties": {
                             "emails": {
-                              "description": "Only valid addresses are returned: consumer-provider addresses from the profile → personal, prospected addresses → work.",
-                              "type": "object",
-                              "properties": {
-                                "personal": {
-                                  "type": "array",
-                                  "items": {
-                                    "type": "object",
-                                    "properties": {
-                                      "email": {
+                              "description": "Only valid addresses are returned: an address at a consumer provider found on the profile is \"personal\", a prospected address is \"work\".",
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "email": {
+                                    "type": "string"
+                                  },
+                                  "normalized": {
+                                    "anyOf": [
+                                      {
                                         "type": "string"
                                       },
-                                      "normalized": {
-                                        "anyOf": [
-                                          {
-                                            "type": "string"
-                                          },
-                                          {
-                                            "type": "null"
-                                          }
-                                        ]
-                                      },
-                                      "validity": {
-                                        "description": "Always \"valid\" — only valid addresses are returned.",
-                                        "anyOf": [
-                                          {
-                                            "type": "string"
-                                          },
-                                          {
-                                            "type": "null"
-                                          }
-                                        ]
-                                      },
-                                      "validatedAt": {
-                                        "description": "Date and time of the last validation in UTC, without a zone designator (for example 2026-11-02T04:25:05.509388).",
-                                        "anyOf": [
-                                          {
-                                            "type": "string"
-                                          },
-                                          {
-                                            "type": "null"
-                                          }
-                                        ]
-                                      },
-                                      "gateway": {
-                                        "anyOf": [
-                                          {
-                                            "type": "string"
-                                          },
-                                          {
-                                            "type": "null"
-                                          }
-                                        ]
+                                      {
+                                        "type": "null"
                                       }
-                                    },
-                                    "required": [
-                                      "email",
-                                      "normalized",
-                                      "validity",
-                                      "validatedAt",
-                                      "gateway"
-                                    ],
-                                    "additionalProperties": false
+                                    ]
+                                  },
+                                  "validity": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "validatedAt": {
+                                    "description": "When the address was last validated, as an ISO 8601 date and time in UTC.",
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "gateway": {
+                                    "description": "Receiving mail gateway, when identified.",
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "type": {
+                                    "description": "\"personal\" for an address at a consumer provider, \"work\" otherwise; null when not classified.",
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "personal",
+                                          "work"
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 },
-                                "work": {
-                                  "type": "array",
-                                  "items": {
-                                    "type": "object",
-                                    "properties": {
-                                      "email": {
-                                        "type": "string"
-                                      },
-                                      "normalized": {
-                                        "anyOf": [
-                                          {
-                                            "type": "string"
-                                          },
-                                          {
-                                            "type": "null"
-                                          }
-                                        ]
-                                      },
-                                      "validity": {
-                                        "description": "Always \"valid\" — only valid addresses are returned.",
-                                        "anyOf": [
-                                          {
-                                            "type": "string"
-                                          },
-                                          {
-                                            "type": "null"
-                                          }
-                                        ]
-                                      },
-                                      "validatedAt": {
-                                        "description": "Date and time of the last validation in UTC, without a zone designator (for example 2026-11-02T04:25:05.509388).",
-                                        "anyOf": [
-                                          {
-                                            "type": "string"
-                                          },
-                                          {
-                                            "type": "null"
-                                          }
-                                        ]
-                                      },
-                                      "gateway": {
-                                        "anyOf": [
-                                          {
-                                            "type": "string"
-                                          },
-                                          {
-                                            "type": "null"
-                                          }
-                                        ]
-                                      }
-                                    },
-                                    "required": [
-                                      "email",
-                                      "normalized",
-                                      "validity",
-                                      "validatedAt",
-                                      "gateway"
-                                    ],
-                                    "additionalProperties": false
-                                  }
-                                }
-                              },
-                              "required": [
-                                "personal",
-                                "work"
-                              ],
-                              "additionalProperties": false
+                                "required": [
+                                  "email",
+                                  "normalized",
+                                  "validity",
+                                  "validatedAt",
+                                  "gateway",
+                                  "type"
+                                ],
+                                "additionalProperties": false
+                              }
                             },
                             "phoneNumbers": {
                               "anyOf": [
@@ -2241,24 +2001,13 @@
                                           "type": "null"
                                         }
                                       ]
-                                    },
-                                    "websiteUrl": {
-                                      "anyOf": [
-                                        {
-                                          "type": "string"
-                                        },
-                                        {
-                                          "type": "null"
-                                        }
-                                      ]
                                     }
                                   },
                                   "required": [
                                     "linkedinUrl",
                                     "githubUrl",
                                     "facebookUrl",
-                                    "twitterUrl",
-                                    "websiteUrl"
+                                    "twitterUrl"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -2319,7 +2068,8 @@
                         }
                       ]
                     },
-                    "inferredGender": {
+                    "gender": {
+                      "description": "Gender inferred from the first name; null when it cannot be inferred.",
                       "anyOf": [
                         {
                           "type": "string"
@@ -2330,17 +2080,41 @@
                       ]
                     },
                     "industries": {
-                      "anyOf": [
-                        {
-                          "type": "array",
-                          "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "anyOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "value": {
                             "type": "string"
+                          },
+                          "primary": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
-                        {
-                          "type": "null"
-                        }
-                      ]
+                        "required": [
+                          "id",
+                          "value",
+                          "primary"
+                        ],
+                        "additionalProperties": false
+                      }
                     },
                     "socialPresence": {
                       "type": "object",
@@ -2348,16 +2122,6 @@
                         "followers": {
                           "type": "object",
                           "properties": {
-                            "total": {
-                              "anyOf": [
-                                {
-                                  "type": "number"
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ]
-                            },
                             "linkedin": {
                               "anyOf": [
                                 {
@@ -2400,7 +2164,6 @@
                             }
                           },
                           "required": [
-                            "total",
                             "linkedin",
                             "twitter",
                             "facebook",
@@ -2408,7 +2171,7 @@
                           ],
                           "additionalProperties": false
                         },
-                        "followersCountTimeseries": {
+                        "followerCountOverTime": {
                           "type": "array",
                           "items": {
                             "type": "object",
@@ -2437,16 +2200,6 @@
                         "connections": {
                           "type": "object",
                           "properties": {
-                            "total": {
-                              "anyOf": [
-                                {
-                                  "type": "number"
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ]
-                            },
                             "linkedin": {
                               "anyOf": [
                                 {
@@ -2489,7 +2242,6 @@
                             }
                           },
                           "required": [
-                            "total",
                             "linkedin",
                             "twitter",
                             "facebook",
@@ -2500,7 +2252,7 @@
                       },
                       "required": [
                         "followers",
-                        "followersCountTimeseries",
+                        "followerCountOverTime",
                         "connections"
                       ],
                       "additionalProperties": false
@@ -2595,6 +2347,7 @@
                                 ]
                               },
                               "publishedDate": {
+                                "description": "Date as precise as the source gives it: YYYY, YYYY-MM or YYYY-MM-DD.",
                                 "anyOf": [
                                   {
                                     "type": "string"
@@ -2620,10 +2373,64 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "articles": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              },
+                              "url": {
+                                "type": "string"
+                              },
+                              "publishedDate": {
+                                "description": "Date as precise as the source gives it: YYYY, YYYY-MM or YYYY-MM-DD.",
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "author": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "imageUrl": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "title",
+                              "url",
+                              "publishedDate",
+                              "author",
+                              "imageUrl"
+                            ],
+                            "additionalProperties": false
+                          }
                         }
                       },
                       "required": [
-                        "posts"
+                        "posts",
+                        "articles"
                       ],
                       "additionalProperties": false
                     },
@@ -2668,60 +2475,8 @@
                         "additionalProperties": false
                       }
                     },
-                    "articles": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "title": {
-                            "type": "string"
-                          },
-                          "url": {
-                            "type": "string"
-                          },
-                          "publishedDate": {
-                            "description": "Date as precise as the source gives it: YYYY, YYYY-MM or YYYY-MM-DD.",
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "author": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "imageUrl": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          }
-                        },
-                        "required": [
-                          "title",
-                          "url",
-                          "publishedDate",
-                          "author",
-                          "imageUrl"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
                     "groups": {
+                      "description": "Groups the person is a member of.",
                       "type": "array",
                       "items": {
                         "type": "object",
@@ -2746,7 +2501,7 @@
                               }
                             ]
                           },
-                          "link": {
+                          "url": {
                             "anyOf": [
                               {
                                 "type": "string"
@@ -2755,17 +2510,12 @@
                                 "type": "null"
                               }
                             ]
-                          },
-                          "type": {
-                            "type": "string",
-                            "const": "LinkedIn Group"
                           }
                         },
                         "required": [
                           "id",
                           "name",
-                          "link",
-                          "type"
+                          "url"
                         ],
                         "additionalProperties": false
                       }
@@ -2986,7 +2736,8 @@
                                 }
                               ]
                             },
-                            "inferredSkills": {
+                            "skills": {
+                              "description": "Skills listed on the profile, as the source gives them.",
                               "anyOf": [
                                 {
                                   "type": "array",
@@ -3003,7 +2754,7 @@
                           "required": [
                             "estimatedSalary",
                             "seniority",
-                            "inferredSkills"
+                            "skills"
                           ],
                           "additionalProperties": false
                         },
@@ -3051,7 +2802,6 @@
                     }
                   },
                   "required": [
-                    "summary",
                     "slug",
                     "profileImageUrl",
                     "backgroundImageUrl",
@@ -3062,27 +2812,27 @@
                     "nickname",
                     "suffix",
                     "headline",
-                    "headlineTimeseries",
+                    "headlineOverTime",
                     "jobTitle",
+                    "currentCompanies",
                     "about",
+                    "websiteUrl",
                     "location",
                     "experience",
+                    "volunteering",
                     "education",
                     "certifications",
                     "accomplishments",
-                    "publications",
-                    "patents",
                     "contactInformation",
                     "languages",
                     "interests",
-                    "inferredGender",
+                    "gender",
                     "industries",
                     "socialPresence",
                     "relatedProfiles",
                     "recommendations",
                     "activities",
                     "similarNames",
-                    "articles",
                     "groups",
                     "developerProfile",
                     "careerInsight",
@@ -3368,37 +3118,37 @@
             "id": "curl",
             "label": "cURL",
             "lang": "bash",
-            "source": "curl -X GET \"https://api.enrichlayer.com/v3/company?url=https%3A%2F%2Flinkedin.com%2Fcompany%2Fmicrosoft%2F&fundingData=include\" \\\n  -H \"Authorization: Bearer YOUR_API_KEY\""
+            "source": "curl -X GET \"https://api.enrichlayer.com/v3/company?url=https%3A%2F%2Flinkedin.com%2Fcompany%2Fmicrosoft%2F&funding=include\" \\\n  -H \"Authorization: Bearer YOUR_API_KEY\""
           },
           {
             "id": "js",
             "label": "JavaScript",
             "lang": "js",
-            "source": "const response = await fetch(\"https://api.enrichlayer.com/v3/company?url=https%3A%2F%2Flinkedin.com%2Fcompany%2Fmicrosoft%2F&fundingData=include\", {\n  headers: { Authorization: \"Bearer YOUR_API_KEY\" }\n});\n\nconst company = await response.json();"
+            "source": "const response = await fetch(\"https://api.enrichlayer.com/v3/company?url=https%3A%2F%2Flinkedin.com%2Fcompany%2Fmicrosoft%2F&funding=include\", {\n  headers: { Authorization: \"Bearer YOUR_API_KEY\" }\n});\n\nconst company = await response.json();"
           },
           {
             "id": "go",
             "label": "Go",
             "lang": "go",
-            "source": "req, _ := http.NewRequest(\"GET\", \"https://api.enrichlayer.com/v3/company?url=https%3A%2F%2Flinkedin.com%2Fcompany%2Fmicrosoft%2F&fundingData=include\", nil)\nreq.Header.Set(\"Authorization\", \"Bearer YOUR_API_KEY\")\n\nresp, err := http.DefaultClient.Do(req)"
+            "source": "req, _ := http.NewRequest(\"GET\", \"https://api.enrichlayer.com/v3/company?url=https%3A%2F%2Flinkedin.com%2Fcompany%2Fmicrosoft%2F&funding=include\", nil)\nreq.Header.Set(\"Authorization\", \"Bearer YOUR_API_KEY\")\n\nresp, err := http.DefaultClient.Do(req)"
           },
           {
             "id": "python",
             "label": "Python",
             "lang": "python",
-            "source": "import requests\n\nresponse = requests.get(\n    \"https://api.enrichlayer.com/v3/company?url=https%3A%2F%2Flinkedin.com%2Fcompany%2Fmicrosoft%2F&fundingData=include\",\n    headers={\"Authorization\": \"Bearer YOUR_API_KEY\"},\n)\ncompany = response.json()"
+            "source": "import requests\n\nresponse = requests.get(\n    \"https://api.enrichlayer.com/v3/company?url=https%3A%2F%2Flinkedin.com%2Fcompany%2Fmicrosoft%2F&funding=include\",\n    headers={\"Authorization\": \"Bearer YOUR_API_KEY\"},\n)\ncompany = response.json()"
           },
           {
             "id": "java",
             "label": "Java",
             "lang": "java",
-            "source": "HttpRequest request = HttpRequest.newBuilder()\n    .uri(URI.create(\"https://api.enrichlayer.com/v3/company?url=https%3A%2F%2Flinkedin.com%2Fcompany%2Fmicrosoft%2F&fundingData=include\"))\n    .header(\"Authorization\", \"Bearer YOUR_API_KEY\")\n    .build();\n\nHttpResponse<String> response = HttpClient.newHttpClient()\n    .send(request, HttpResponse.BodyHandlers.ofString());"
+            "source": "HttpRequest request = HttpRequest.newBuilder()\n    .uri(URI.create(\"https://api.enrichlayer.com/v3/company?url=https%3A%2F%2Flinkedin.com%2Fcompany%2Fmicrosoft%2F&funding=include\"))\n    .header(\"Authorization\", \"Bearer YOUR_API_KEY\")\n    .build();\n\nHttpResponse<String> response = HttpClient.newHttpClient()\n    .send(request, HttpResponse.BodyHandlers.ofString());"
           },
           {
             "id": "csharp",
             "label": "C#",
             "lang": "csharp",
-            "source": "using var client = new HttpClient();\nclient.DefaultRequestHeaders.Authorization =\n    new AuthenticationHeaderValue(\"Bearer\", \"YOUR_API_KEY\");\n\nvar company = await client.GetStringAsync(\"https://api.enrichlayer.com/v3/company?url=https%3A%2F%2Flinkedin.com%2Fcompany%2Fmicrosoft%2F&fundingData=include\");"
+            "source": "using var client = new HttpClient();\nclient.DefaultRequestHeaders.Authorization =\n    new AuthenticationHeaderValue(\"Bearer\", \"YOUR_API_KEY\");\n\nvar company = await client.GetStringAsync(\"https://api.enrichlayer.com/v3/company?url=https%3A%2F%2Flinkedin.com%2Fcompany%2Fmicrosoft%2F&funding=include\");"
           }
         ],
         "parameters": [
@@ -3413,10 +3163,10 @@
             }
           },
           {
-            "name": "fundingData",
+            "name": "funding",
             "in": "query",
             "required": false,
-            "description": "Include the funding rounds, returned in the `funding.rounds` section, and the date and type of the last round in the `funding.summary` section.",
+            "description": "Include the funding rounds, returned in the `funding.rounds` section, the running count of rounds in `funding.roundsCountOverTime`, and the date and type of the last round in the `funding.summary` section.",
             "example": "include",
             "schema": {
               "default": "exclude",
@@ -3428,7 +3178,7 @@
             }
           },
           {
-            "name": "exitData",
+            "name": "exits",
             "in": "query",
             "required": false,
             "description": "Include the exit events, returned in the `exits` section.",
@@ -3461,7 +3211,7 @@
             "name": "extra",
             "in": "query",
             "required": false,
-            "description": "Include the extra profile details: the Crunchbase URL, rounds count, total funding and investor count in the `funding.summary` section, the ticker symbol and IPO status in the `stock` section, and the contact email and Crunchbase link in the `contactInformation` section, and the Crunchbase slug in `slug.crunchbase`.",
+            "description": "Include the extra profile details: the rounds count, total funding and investor count in the `funding.summary` section, the exchange, ticker symbol, IPO date and IPO status in the `stock` section, the contact email, phone numbers and Crunchbase link in the `contactInformation` section, and the Crunchbase slug in `slug.crunchbase`.",
             "example": "include",
             "schema": {
               "default": "exclude",
@@ -3515,91 +3265,6 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "summary": {
-                      "type": "object",
-                      "properties": {
-                        "name": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "logo": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "tagline": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "industry": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "location": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "employeeCount": {
-                          "anyOf": [
-                            {
-                              "type": "number"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "websiteUrl": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        }
-                      },
-                      "required": [
-                        "name",
-                        "logo",
-                        "tagline",
-                        "industry",
-                        "location",
-                        "employeeCount",
-                        "websiteUrl"
-                      ],
-                      "additionalProperties": false
-                    },
                     "name": {
                       "anyOf": [
                         {
@@ -4180,7 +3845,8 @@
                             ]
                           }
                         },
-                        "linkedinCode": {
+                        "code": {
+                          "description": "Size band as a letter code, A (1 employee) to I (10,001+).",
                           "anyOf": [
                             {
                               "type": "string"
@@ -4190,7 +3856,8 @@
                             }
                           ]
                         },
-                        "employeeCountOnLinkedin": {
+                        "employeeCount": {
+                          "description": "Number of employee profiles listed for the company.",
                           "anyOf": [
                             {
                               "type": "number"
@@ -4255,8 +3922,8 @@
                       },
                       "required": [
                         "range",
-                        "linkedinCode",
-                        "employeeCountOnLinkedin",
+                        "code",
+                        "employeeCount",
                         "employeeCountOverTime",
                         "organizationSizeOverTime"
                       ],
@@ -4357,7 +4024,18 @@
                                 ]
                               },
                               "validatedAt": {
-                                "description": "Date and time of the last validation in UTC, without a zone designator (for example 2026-11-02T04:25:05.509388).",
+                                "description": "When the address was last validated, as an ISO 8601 date and time in UTC.",
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "gateway": {
+                                "description": "Receiving mail gateway, when identified.",
                                 "anyOf": [
                                   {
                                     "type": "string"
@@ -4368,9 +4046,14 @@
                                 ]
                               },
                               "type": {
+                                "description": "\"personal\" for an address at a consumer provider, \"work\" otherwise; null when not classified.",
                                 "anyOf": [
                                   {
-                                    "type": "string"
+                                    "type": "string",
+                                    "enum": [
+                                      "personal",
+                                      "work"
+                                    ]
                                   },
                                   {
                                     "type": "null"
@@ -4383,6 +4066,7 @@
                               "normalized",
                               "validity",
                               "validatedAt",
+                              "gateway",
                               "type"
                             ],
                             "additionalProperties": false
@@ -4436,24 +4120,13 @@
                                   "type": "null"
                                 }
                               ]
-                            },
-                            "websiteUrl": {
-                              "anyOf": [
-                                {
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ]
                             }
                           },
                           "required": [
                             "linkedinUrl",
                             "facebookUrl",
                             "twitterUrl",
-                            "crunchbaseUrl",
-                            "websiteUrl"
+                            "crunchbaseUrl"
                           ],
                           "additionalProperties": false
                         }
@@ -4471,16 +4144,6 @@
                         "followers": {
                           "type": "object",
                           "properties": {
-                            "total": {
-                              "anyOf": [
-                                {
-                                  "type": "number"
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ]
-                            },
                             "linkedin": {
                               "anyOf": [
                                 {
@@ -4493,7 +4156,6 @@
                             }
                           },
                           "required": [
-                            "total",
                             "linkedin"
                           ],
                           "additionalProperties": false
@@ -4531,10 +4193,11 @@
                       ],
                       "additionalProperties": false
                     },
-                    "linkedinJobs": {
+                    "jobs": {
                       "type": "object",
                       "properties": {
-                        "totalOverTime": {
+                        "countOverTime": {
+                          "description": "Number of open job postings on the company profile over time.",
                           "type": "array",
                           "items": {
                             "type": "object",
@@ -4562,7 +4225,7 @@
                         }
                       },
                       "required": [
-                        "totalOverTime"
+                        "countOverTime"
                       ],
                       "additionalProperties": false
                     },
@@ -4595,6 +4258,7 @@
                                 ]
                               },
                               "publishedDate": {
+                                "description": "Date as precise as the source gives it: YYYY, YYYY-MM or YYYY-MM-DD.",
                                 "anyOf": [
                                   {
                                     "type": "string"
@@ -5186,16 +4850,6 @@
                         "summary": {
                           "type": "object",
                           "properties": {
-                            "crunchbaseUrl": {
-                              "anyOf": [
-                                {
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ]
-                            },
                             "lastRoundDate": {
                               "description": "Date as precise as the source gives it: YYYY, YYYY-MM or YYYY-MM-DD.",
                               "anyOf": [
@@ -5237,7 +4891,7 @@
                                 }
                               ]
                             },
-                            "numberOfInvestors": {
+                            "investorsCount": {
                               "anyOf": [
                                 {
                                   "type": "number"
@@ -5247,7 +4901,7 @@
                                 }
                               ]
                             },
-                            "numberOfLeadInvestors": {
+                            "leadInvestorsCount": {
                               "anyOf": [
                                 {
                                   "type": "number"
@@ -5259,13 +4913,12 @@
                             }
                           },
                           "required": [
-                            "crunchbaseUrl",
                             "lastRoundDate",
                             "lastRoundType",
                             "roundsCount",
                             "totalFundingAmountUsd",
-                            "numberOfInvestors",
-                            "numberOfLeadInvestors"
+                            "investorsCount",
+                            "leadInvestorsCount"
                           ],
                           "additionalProperties": false
                         },
@@ -5315,7 +4968,7 @@
                                   }
                                 ]
                               },
-                              "numberOfInvestors": {
+                              "investorsCount": {
                                 "anyOf": [
                                   {
                                     "type": "number"
@@ -5386,7 +5039,7 @@
                               "moneyRaised",
                               "currency",
                               "announcedDate",
-                              "numberOfInvestors",
+                              "investorsCount",
                               "investors"
                             ],
                             "additionalProperties": false
@@ -5450,6 +5103,7 @@
                           ]
                         },
                         "ipoDate": {
+                          "description": "Date as precise as the source gives it: YYYY, YYYY-MM or YYYY-MM-DD.",
                           "anyOf": [
                             {
                               "type": "string"
@@ -5552,6 +5206,7 @@
                                     "additionalProperties": false
                                   },
                                   "url": {
+                                    "description": "Profile URL of the organization.",
                                     "anyOf": [
                                       {
                                         "type": "string"
@@ -5692,6 +5347,7 @@
                                       "additionalProperties": false
                                     },
                                     "url": {
+                                      "description": "Profile URL of the organization.",
                                       "anyOf": [
                                         {
                                           "type": "string"
@@ -5843,6 +5499,7 @@
                                 "additionalProperties": false
                               },
                               "url": {
+                                "description": "Profile URL of the organization.",
                                 "anyOf": [
                                   {
                                     "type": "string"
@@ -5871,6 +5528,7 @@
                       "type": "object",
                       "properties": {
                         "updatedAt": {
+                          "description": "When the record behind this response was last refreshed, as an ISO 8601 date and time in UTC; a refresh that finds nothing new still moves this date forward.",
                           "type": "string"
                         }
                       },
@@ -5881,7 +5539,6 @@
                     }
                   },
                   "required": [
-                    "summary",
                     "name",
                     "tagline",
                     "description",
@@ -5901,7 +5558,7 @@
                     "headcountGrowthMetrics",
                     "contactInformation",
                     "socialPresence",
-                    "linkedinJobs",
+                    "jobs",
                     "activities",
                     "similarCompanies",
                     "affiliatedCompanies",

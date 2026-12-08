@@ -39,7 +39,7 @@ A key on the command line stays in the shell history and is visible in the list 
 | Command | Endpoint | Flags |
 |---|---|---|
 | `person` | `GET /v3/person` | exactly one of `--profile`, `--email`, `--twitter`, `--facebook`, `--github`; sections `--social-link`, `--phone-number`, `--personal-email`, `--work-email`, `--career-insight`, `--developer-profile`, `--activities`; `--max-age-seconds` |
-| `company` | `GET /v3/company` | `--url` (required); sections `--funding-data`, `--exit-data`, `--acquisitions`, `--extra`, `--activities`; `--max-age-seconds` |
+| `company` | `GET /v3/company` | `--url` (required); sections `--funding`, `--exits`, `--acquisitions`, `--extra`, `--activities`; `--max-age-seconds` |
 | `company-search` | `GET /v3/company/search` | `--q` (required) |
 | `company-logo` | `GET /v3/company/logo` | `--q` (required) |
 | `email-prospect` | `GET /v3/email/prospect` | `--full-name`, or `--first-name` and/or `--last-name`, together with `--domain`; `--limit` (1–10) |
@@ -47,9 +47,11 @@ A key on the command line stays in the shell history and is visible in the list 
 
 Every flag is the API parameter in words joined by hyphens: `maxAgeSeconds` is `--max-age-seconds`, `full_name` is `--full-name`. A section flag takes no value: `--work-email` sends `workEmail=include`, and without it the API leaves the section out. `enrichlayer-v3 <command> --help` describes every flag.
 
+The flags follow v3 API 0.3.0, which renamed two `company` sections: `--funding-data` is now `--funding` and `--exit-data` is now `--exits`. A command with an old name stops with exit code 2 before any request and names the new flag. The fields of the answer were renamed in the same version, for example `experience.work` is now the list `experience`, and `--fields` paths written for the old names give empty columns.
+
 ```sh
 enrichlayer-v3 person --profile williamhgates --work-email
-enrichlayer-v3 company --url https://www.linkedin.com/company/microsoft --funding-data
+enrichlayer-v3 company --url https://www.linkedin.com/company/microsoft --funding
 enrichlayer-v3 company-search --q microsoft
 enrichlayer-v3 email-prospect --full-name "Satya Nadella" --domain microsoft.com
 enrichlayer-v3 email-validate --email jane@example.com
@@ -73,14 +75,14 @@ A successful call prints `{data, creditCost, requestId}`: `data` is the full v3 
 enrichlayer-v3 company-search --q microsoft --format table
 enrichlayer-v3 person --profile williamhgates --format yaml
 enrichlayer-v3 person --profile williamhgates --format jsonl >> people.jsonl
-enrichlayer-v3 person --profile williamhgates --format csv --fields fullName,headline,location.city,experience.work.title
+enrichlayer-v3 person --profile williamhgates --format csv --fields fullName,headline,location.city,experience.title
 ```
 
 ### Tables and CSV
 
 - A list answer (`company-search`, `company-logo`) has a row per match, work email candidates (`email-prospect`) have a row each with the name repeated, and any other answer is one row. A table of one row lists one field per line.
 - Nested objects become dotted columns such as `location.city`. A list of plain values stays in one cell as JSON, such as `["a","b"]`.
-- Lists of objects, such as `experience.work` or `education`, are left out, and a line on stderr names them with their sizes. `--fields` shows them: each item gets its number in the path, as in `experience.work.0.title`, and a path through a list without a number, such as `experience.work.title`, takes the field from every item.
+- Lists of objects, such as `experience` or `education`, are left out, and a line on stderr names them with their sizes. `--fields` shows them: each item gets its number in the path, as in `experience.0.title`, and a path through a list without a number, such as `experience.title`, takes the field from every item.
 - `--fields` takes paths separated by commas and picks the columns in that order. A field the answer does not have gives an empty column. `--fields` works only with `table` and `csv`; `json`, `yaml` and `jsonl` always print the whole answer.
 - The credits charged and the request id go to stderr as `credits charged: 1, request id: …`, so stdout holds only the table or the CSV.
 - In CSV, a text value that starts with `=`, `+`, `-`, `@`, a tab or a carriage return is written with an apostrophe in front, so that a spreadsheet does not run it as a formula: `+1 425 555 0100` is written as `'+1 425 555 0100`.

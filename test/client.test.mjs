@@ -5,7 +5,7 @@ import { apiKeyCredentials, MissingApiKeyError } from "../build/auth/api-key.js"
 import { userAgentFor, V3ApiError, V3NetworkError, V3TimeoutError } from "../build/client.js";
 import { USER_AGENT } from "../build/config.js";
 
-const PERSON = { fullName: "Jane Example", experience: { work: [] } };
+const PERSON = { fullName: "Jane Example", experience: [] };
 
 test("sends a GET with the key, the user agent and only the given params", async (t) => {
   const api = await startApi(() => ({ body: PERSON, headers: headers(1, "req-1") }));

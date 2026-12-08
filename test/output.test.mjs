@@ -20,8 +20,8 @@ const PERSON = {
   location: { city: "Seattle", country: "US" },
   interests: ["chess", "sailing"],
   certifications: [],
-  experience: { work: [{ title: "CTO", company: { name: "Acme" } }, { title: "Engineer", company: { name: "Initech" } }] },
-  education: [{ school: "MIT" }],
+  experience: [{ title: "CTO", company: { name: "Acme" } }, { title: "Engineer", company: { name: "Initech" } }],
+  education: [{ school: { name: "MIT" } }],
   extra: {},
 };
 
@@ -52,7 +52,7 @@ test("a table of one answer lists every plain field, leaves out lists of objects
       "",
     ].join("\n"),
     notes: [
-      "Lists left out: experience.work (2 items), education (1 item); name them in --fields to show them.",
+      "Lists left out: experience (2 items), education (1 item); name them in --fields to show them.",
       "credits charged: 1, request id: req-1",
     ],
   });
@@ -81,13 +81,13 @@ test("--fields picks columns in the given order, expands a named list and leaves
   const rendered = render({
     result: result(PERSON),
     format: "csv",
-    fields: ["fullName", "experience.work", "education.0.school", "nickname"],
+    fields: ["fullName", "experience", "education.0.school.name", "nickname"],
     isTerminal: false,
   });
 
   assert.deepEqual(rendered, {
     stdout: [
-      "fullName,experience.work.0.title,experience.work.0.company.name,experience.work.1.title,experience.work.1.company.name,education.0.school,nickname",
+      "fullName,experience.0.title,experience.0.company.name,experience.1.title,experience.1.company.name,education.0.school.name,nickname",
       "Jane Example,CTO,Acme,Engineer,Initech,MIT,",
       "",
     ].join("\r\n"),
@@ -255,21 +255,21 @@ test("a table turns the Unicode line breaks into spaces", () => {
 
 test("--fields through a list without an index takes the field from every item", () => {
   const answer = {
-    experience: { work: [{ title: "CEO", company: { name: "Acme" } }, { company: { name: "Initech" } }] },
+    experience: [{ title: "CEO", company: { name: "Acme" } }, { company: { name: "Initech" } }],
     education: [],
   };
 
   const rendered = render({
     result: result(answer),
     format: "csv",
-    fields: ["experience.work.title", "experience.work.company.name", "experience.work.5.title", "education.school"],
+    fields: ["experience.title", "experience.company.name", "experience.5.title", "education.school.name"],
     isTerminal: false,
   });
 
   assert.equal(
     rendered.stdout,
     [
-      "experience.work.0.title,experience.work.1.title,experience.work.0.company.name,experience.work.1.company.name,experience.work.5.title,education.school",
+      "experience.0.title,experience.1.title,experience.0.company.name,experience.1.company.name,experience.5.title,education.school.name",
       "CEO,,Acme,Initech,,",
       "",
     ].join("\r\n"),

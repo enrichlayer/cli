@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 
 const { version: VERSION } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 
-const PERSON = { fullName: "Jane Example", experience: { work: [] } };
+const PERSON = { fullName: "Jane Example", experience: [] };
 const SAVED_COPY =
   "The call may still be charged. To get the copy that was saved in the meantime, run the same command without --max-age-seconds; do not repeat a live lookup right away.";
 const NO_CREDENTIAL =
@@ -132,6 +132,39 @@ test("wrong flags and values exit with 2 before any request", async (t) => {
   assert.equal(api.requests.length, 0);
 });
 
+test("a flag under its name before v3 API 0.3.0 is refused with the new name before any request", async (t) => {
+  const { api, env } = await withApi(t);
+  const company = ["company", "--url", "https://www.linkedin.com/company/acme"];
+  const cases = [
+    [["--funding-data"], "error: --funding-data is not a flag of company; --funding-data is now --funding. Nothing was looked up or charged.\n"],
+    [["--exit-data=include"], "error: --exit-data is not a flag of company; --exit-data is now --exits. Nothing was looked up or charged.\n"],
+    [
+      ["--funding", "--exit-data", "--funding-data", "--dry-run"],
+      "error: --funding-data and --exit-data are not flags of company; --funding-data is now --funding and --exit-data is now --exits. Nothing was looked up or charged.\n",
+    ],
+  ];
+
+  for (const [extra, stderr] of cases) {
+    const result = await runCli([...company, ...extra], { env });
+
+    assert.deepEqual({ code: result.code, stdout: result.stdout, stderr: result.stderr }, { code: 2, stdout: "", stderr }, extra.join(" "));
+  }
+  assert.equal(api.requests.length, 0);
+});
+
+test("the renamed flags are not in the help, and other commands do not know them", async (t) => {
+  const { api, env } = await withApi(t);
+
+  const help = await runCli(["company", "--help"]);
+  const person = await runCli(["person", "--profile", "jane", "--funding-data"], { env });
+
+  assert.equal(help.code, 0);
+  assert.equal(/--funding-data|--exit-data/.test(help.stdout), false);
+  assert.equal(/ --funding +Include/.test(help.stdout) && / --exits +Include/.test(help.stdout), true);
+  assert.deepEqual([person.code, person.stdout, person.stderr], [2, "", "error: unknown option '--funding-data'\n"]);
+  assert.equal(api.requests.length, 0);
+});
+
 test("a mistyped flag written with = does not print its value", async (t) => {
   const { api, env } = await withApi(t);
 
@@ -255,7 +288,7 @@ test("--format csv prints the rows to stdout and the cost to stderr", async (t) 
 });
 
 test("--format table names the lists it leaves out, and --fields shows them", async (t) => {
-  const person = { fullName: "Jane Example", education: [{ school: "MIT" }, { school: "Stanford" }] };
+  const person = { fullName: "Jane Example", education: [{ school: { name: "MIT" } }, { school: { name: "Stanford" } }] };
   const { env } = await withApi(t, () => ({ body: person, headers: headers(1, "req-table") }));
 
   const plain = await runCli(["person", "--profile", "jane", "--format", "table"], { env });
@@ -268,7 +301,7 @@ test("--format table names the lists it leaves out, and --fields shows them", as
   ]);
   assert.deepEqual([picked.code, picked.stdout, picked.stderr], [
     0,
-    "fullName            Jane Example\neducation.0.school  MIT\neducation.1.school  Stanford\n",
+    "fullName                 Jane Example\neducation.0.school.name  MIT\neducation.1.school.name  Stanford\n",
     "credits charged: 1, request id: req-table\n",
   ]);
 });
