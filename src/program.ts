@@ -52,7 +52,16 @@ function list(items: string[]): string {
   return items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}` : items.join("");
 }
 
-function renamedFlagsMessage(command: string, renamed: [string, string][]): string {
+/** The refusal for flags a command had under another name, taken from the arguments as they were typed, before any parsing. */
+export function renamedFlagsProblem(args: string[]): string | null {
+  const [command, ...rest] = args;
+  const def = commandDefs.find((candidate) => commandName(candidate.path) === command);
+  const end = rest.indexOf("--");
+  const given = new Set(end === -1 ? rest : rest.slice(0, end));
+  const renamed = Object.entries(def?.renamedParams ?? {})
+    .map(([was, now]) => [`--${flagFor(was)}`, `--${flagFor(now)}`])
+    .filter(([was]) => given.has(was));
+  if (renamed.length === 0) return null;
   const flags = renamed.map(([was]) => was);
   const renames = renamed.map(([was, now]) => `${was} is now ${now}`);
   return `${list(flags)} ${flags.length === 1 ? "is not a flag" : "are not flags"} of ${command}; ${list(renames)}. Nothing was looked up or charged.`;
@@ -130,21 +139,12 @@ export function buildProgram({ run: onRun, auth: onAuth, mcpInstall: onMcpInstal
       params.set(option.attributeName(), param);
       command.addOption(option);
     }
-    const renamedFlags = Object.entries(def.renamedParams ?? {}).map(([was, now]) => ({
-      option: new Option(`--${flagFor(was)} [value]`).hideHelp(),
-      now: `--${flagFor(now)}`,
-    }));
-    for (const { option } of renamedFlags) command.addOption(option);
     command
       .addOption(new Option("--format <name>", "Output format: json (default), table, csv, yaml or jsonl.").choices(FORMATS))
       .addOption(new Option("--fields <paths>", FIELDS_HELP).argParser(parseFields))
       .option("--api-key <key>", "API key; without it, ENRICHLAYER_API_KEY or the key file is used")
       .option("--dry-run", "Print the request instead of sending it; nothing is charged")
       .action(async (options: Record<string, unknown>) => {
-        const renamed = renamedFlags
-          .filter(({ option }) => options[option.attributeName()] !== undefined)
-          .map(({ option, now }): [string, string] => [option.long as string, now]);
-        if (renamed.length > 0) command.error(`error: ${renamedFlagsMessage(command.name(), renamed)}`);
         const given: Record<string, string | number> = {};
         for (const [attribute, param] of params) {
           const value = options[attribute];

@@ -75,7 +75,7 @@ test("every command has a flag for each spec parameter and no other, required as
   for (const path of Object.keys(spec.paths)) {
     const command = commandFor(path);
     const params = specParams(path);
-    const flags = command.options.filter((option) => !option.hidden).map((option) => option.long);
+    const flags = command.options.map((option) => option.long);
 
     assert.deepEqual(
       flags.filter((flag) => !COMMON_FLAGS.includes(flag)).sort(),

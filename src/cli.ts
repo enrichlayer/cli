@@ -9,7 +9,7 @@ import { cutOffAdvice, describeFailure, EXIT_CODES } from "./errors.js";
 import { v3Params } from "./generated/v3-params.js";
 import { applyInstall, describePlan, MCP_CLIENTS, planInstall } from "./mcp-install.js";
 import { render } from "./output.js";
-import { type AuthAction, type AuthOptions, buildProgram, type CommandRun, type McpInstallRun, splitAssignments } from "./program.js";
+import { type AuthAction, type AuthOptions, buildProgram, type CommandRun, type McpInstallRun, renamedFlagsProblem, splitAssignments } from "./program.js";
 import { login, logout, type SignInDeps, signInStatus } from "./sign-in-commands.js";
 
 const FIELDS_FORMATS = ["table", "csv"];
@@ -198,9 +198,13 @@ for (const stream of [process.stdout, process.stderr]) {
   });
 }
 
-try {
-  await buildProgram({ run, auth, mcpInstall }).parseAsync(splitAssignments(process.argv.slice(2)), { from: "user" });
-} catch (error) {
-  if (error instanceof CommanderError) process.exitCode = error.exitCode === 0 ? EXIT_CODES.ok : EXIT_CODES.usage;
-  else fail(error instanceof Error ? error.message : String(error), EXIT_CODES.unexpected);
-}
+const args = splitAssignments(process.argv.slice(2));
+const renamedFlags = renamedFlagsProblem(args);
+if (renamedFlags) fail(renamedFlags, EXIT_CODES.usage);
+else
+  try {
+    await buildProgram({ run, auth, mcpInstall }).parseAsync(args, { from: "user" });
+  } catch (error) {
+    if (error instanceof CommanderError) process.exitCode = error.exitCode === 0 ? EXIT_CODES.ok : EXIT_CODES.usage;
+    else fail(error instanceof Error ? error.message : String(error), EXIT_CODES.unexpected);
+  }

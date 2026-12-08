@@ -152,6 +152,49 @@ test("a flag under its name before v3 API 0.3.0 is refused with the new name bef
   assert.equal(api.requests.length, 0);
 });
 
+test("a flag under its old name is refused first, wherever it stands on the command line of its command", async (t) => {
+  const { api, env } = await withApi(t);
+  const funding = "error: --funding-data is not a flag of company; --funding-data is now --funding. Nothing was looked up or charged.\n";
+  const exits = "error: --exit-data is not a flag of company; --exit-data is now --exits. Nothing was looked up or charged.\n";
+  const url = "https://www.linkedin.com/company/acme";
+  const cases = [
+    [["company", "--funding-data"], funding],
+    [["company", "--url", url, "--funding-data", "--format", "bogus"], funding],
+    [["company", "--url", "--funding-data", "--dry-run"], funding],
+    [["company", "--funding-data", "include"], funding],
+    [["company", "--funding-data=include"], funding],
+    [["company", "--exit-data"], exits],
+    [["company", "--url", url, "--exit-data", "--format", "bogus"], exits],
+    [["company", "--url", "--exit-data", "--dry-run"], exits],
+    [["company", "--exit-data", "include"], exits],
+    [["company", "--exit-data=include"], exits],
+  ];
+
+  for (const [args, stderr] of cases) {
+    const result = await runCli(args, { env });
+
+    assert.deepEqual({ code: result.code, stdout: result.stdout, stderr: result.stderr }, { code: 2, stdout: "", stderr }, args.join(" "));
+  }
+  assert.equal(api.requests.length, 0);
+});
+
+test("an old flag name after -- or inside a value is not taken for the flag", async (t) => {
+  const { api, env } = await withApi(t);
+  const inValue = "https://www.linkedin.com/company/acme?q=--funding-data";
+
+  const afterDashes = await runCli(["company", "--url", "https://www.linkedin.com/company/acme", "--", "--funding-data", "--exit-data"], { env });
+  const contained = await runCli(["company", "--url", inValue, "--dry-run"], { env });
+  const containedWithEquals = await runCli(["company", `--url=${inValue}`, "--dry-run"], { env });
+
+  assert.deepEqual(
+    [afterDashes.code, afterDashes.stdout, afterDashes.stderr],
+    [2, "", "error: too many arguments for 'company'. Expected 0 arguments but got 2.\n"],
+  );
+  assert.deepEqual([contained.code, new URL(JSON.parse(contained.stdout).url).searchParams.get("url"), contained.stderr], [0, inValue, ""]);
+  assert.deepEqual([containedWithEquals.code, new URL(JSON.parse(containedWithEquals.stdout).url).searchParams.get("url"), containedWithEquals.stderr], [0, inValue, ""]);
+  assert.equal(api.requests.length, 0);
+});
+
 test("the renamed flags are not in the help, and other commands do not know them", async (t) => {
   const { api, env } = await withApi(t);
 
