@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Enrich Layer API v3",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "description": "Successful requests consume API credits. Failed requests (4xx/5xx) are not charged.",
     "contact": {
       "name": "Enrich Layer support",
@@ -3166,7 +3166,7 @@
             "name": "funding",
             "in": "query",
             "required": false,
-            "description": "Include the funding rounds, returned in the `funding.rounds` section, the running count of rounds in `funding.roundsCountOverTime`, and the date and type of the last round in the `funding.summary` section.",
+            "description": "Include the funding rounds, returned in the `funding.rounds` section, the running count of rounds in `funding.roundsCountOverTime`, and the date and type of the last round and the lead investor count in the `funding.summary` section.",
             "example": "include",
             "schema": {
               "default": "exclude",
@@ -3226,7 +3226,7 @@
             "name": "activities",
             "in": "query",
             "required": false,
-            "description": "Include up to 100 of the most recent posts from the company page, newest first with undated posts last, returned in the `activities` section.",
+            "description": "Include the 10 most recent posts from the company page, newest first with undated posts last, returned in the `activities` section: the start of the archive the Company Posts Endpoint (`/v3/company/posts`) pages through.",
             "example": "include",
             "schema": {
               "default": "exclude",
@@ -3325,7 +3325,28 @@
                         }
                       ]
                     },
+                    "operatingStatus": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "active",
+                            "closed"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "specialties": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "aliases": {
+                      "description": "Other names the company is known by, such as trading names and subsidiaries.",
                       "type": "array",
                       "items": {
                         "type": "string"
@@ -3440,6 +3461,7 @@
                             "type": "string"
                           },
                           "primary": {
+                            "description": "true for the primary industry; a false or null entry is a secondary industry and can be noisy.",
                             "anyOf": [
                               {
                                 "type": "boolean"
@@ -3473,6 +3495,26 @@
                         "required": [
                           "code",
                           "title"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "categories": {
+                      "description": "Market categories the company is listed under, for example \"FinTech\" or \"SaaS\"; distinct from industries.",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "slug": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "slug"
                         ],
                         "additionalProperties": false
                       }
@@ -3532,7 +3574,7 @@
                           ]
                         },
                         "stateFullName": {
-                          "description": "Region name from the ISO 3166-2 table, in its spelling; null when the table does not know the region.",
+                          "description": "Full region name (for example California or Bavaria); null when unknown.",
                           "anyOf": [
                             {
                               "type": "string"
@@ -3693,7 +3735,7 @@
                             ]
                           },
                           "stateFullName": {
-                            "description": "Region name from the ISO 3166-2 table, in its spelling; null when the table does not know the region.",
+                            "description": "Full region name (for example California or Bavaria); null when unknown.",
                             "anyOf": [
                               {
                                 "type": "string"
@@ -4196,36 +4238,20 @@
                     "jobs": {
                       "type": "object",
                       "properties": {
-                        "countOverTime": {
-                          "description": "Number of open job postings on the company profile over time.",
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "date": {
-                                "type": "string"
-                              },
-                              "value": {
-                                "anyOf": [
-                                  {
-                                    "type": "number"
-                                  },
-                                  {
-                                    "type": "string"
-                                  }
-                                ]
-                              }
+                        "count": {
+                          "description": "Number of open job postings on the company profile.",
+                          "anyOf": [
+                            {
+                              "type": "number"
                             },
-                            "required": [
-                              "date",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          }
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
-                        "countOverTime"
+                        "count"
                       ],
                       "additionalProperties": false
                     },
@@ -4370,6 +4396,7 @@
                                   "type": "string"
                                 },
                                 "primary": {
+                                  "description": "true for the primary industry; a false or null entry is a secondary industry and can be noisy.",
                                   "anyOf": [
                                     {
                                       "type": "boolean"
@@ -4444,7 +4471,7 @@
                                 ]
                               },
                               "stateFullName": {
-                                "description": "Region name from the ISO 3166-2 table, in its spelling; null when the table does not know the region.",
+                                "description": "Full region name (for example California or Bavaria); null when unknown.",
                                 "anyOf": [
                                   {
                                     "type": "string"
@@ -4641,6 +4668,7 @@
                                   "type": "string"
                                 },
                                 "primary": {
+                                  "description": "true for the primary industry; a false or null entry is a secondary industry and can be noisy.",
                                   "anyOf": [
                                     {
                                       "type": "boolean"
@@ -4715,7 +4743,7 @@
                                 ]
                               },
                               "stateFullName": {
-                                "description": "Region name from the ISO 3166-2 table, in its spelling; null when the table does not know the region.",
+                                "description": "Full region name (for example California or Bavaria); null when unknown.",
                                 "anyOf": [
                                   {
                                     "type": "string"
@@ -4892,6 +4920,7 @@
                               ]
                             },
                             "investorsCount": {
+                              "description": "Number of investors across all rounds; an investor can be counted under more than one name.",
                               "anyOf": [
                                 {
                                   "type": "number"
@@ -4902,6 +4931,7 @@
                               ]
                             },
                             "leadInvestorsCount": {
+                              "description": "Number of investors that led at least one round; an investor can be counted under more than one name.",
                               "anyOf": [
                                 {
                                   "type": "number"
@@ -4938,6 +4968,7 @@
                                 ]
                               },
                               "moneyRaised": {
+                                "description": "Amount raised, in `currency`.",
                                 "anyOf": [
                                   {
                                     "type": "number"
@@ -4948,9 +4979,21 @@
                                 ]
                               },
                               "currency": {
+                                "description": "ISO 4217 code of moneyRaised; null when unknown.",
                                 "anyOf": [
                                   {
                                     "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "moneyRaisedUsd": {
+                                "description": "Amount raised converted to USD; equals moneyRaised when the round was raised in USD.",
+                                "anyOf": [
+                                  {
+                                    "type": "number"
                                   },
                                   {
                                     "type": "null"
@@ -5038,6 +5081,7 @@
                               "fundingType",
                               "moneyRaised",
                               "currency",
+                              "moneyRaisedUsd",
                               "announcedDate",
                               "investorsCount",
                               "investors"
@@ -5103,7 +5147,7 @@
                           ]
                         },
                         "ipoDate": {
-                          "description": "Date as precise as the source gives it: YYYY, YYYY-MM or YYYY-MM-DD.",
+                          "description": "Date of the initial public offering; null when unknown.",
                           "anyOf": [
                             {
                               "type": "string"
@@ -5114,6 +5158,7 @@
                           ]
                         },
                         "ipoStatus": {
+                          "description": "\"public\", \"private\" or \"delisted\"; null when unknown.",
                           "anyOf": [
                             {
                               "type": "string"
@@ -5524,6 +5569,235 @@
                         "additionalProperties": false
                       }
                     },
+                    "technologies": {
+                      "type": "object",
+                      "properties": {
+                        "count": {
+                          "description": "How many web technologies are detected on the company website in total. Usually larger than the items list, which is capped at 10.",
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "items": {
+                          "description": "The most widely used technologies on the company website, at most 10.",
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "categories": {
+                                "description": "Source category slugs, for example \"cms\", \"analytics\" or \"widgets\".",
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "companiesUsingCount": {
+                                "description": "How many companies the source sees using this technology.",
+                                "anyOf": [
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "categories",
+                              "companiesUsingCount"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "count",
+                        "items"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "products": {
+                      "type": "object",
+                      "properties": {
+                        "count": {
+                          "description": "How many software products are counted for the company. Reported separately from the items list, which is capped at 10, so the two can differ in either direction.",
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "items": {
+                          "description": "Software products the company uses or is known not to use, at most 10.",
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "using",
+                                      "notUsing"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "customersCount": {
+                                "description": "How many companies the source sees using this product.",
+                                "anyOf": [
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "status",
+                              "customersCount"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "count",
+                        "items"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "webTraffic": {
+                      "type": "object",
+                      "properties": {
+                        "monthlyVisits": {
+                          "description": "Visits to the company website in the latest measured month.",
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "monthOverMonthChange": {
+                          "description": "Change in monthly visits against the previous month, as a fraction: -0.45 is a 45% drop.",
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "updatedAt": {
+                          "description": "Date of the visits measurement as YYYY-MM-DD.",
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "monthlyVisits",
+                        "monthOverMonthChange",
+                        "updatedAt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "scores": {
+                      "type": "object",
+                      "properties": {
+                        "growth": {
+                          "description": "Growth score from 0 to 100.",
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "heat": {
+                          "description": "Heat score from 0 to 100: how much attention the company is getting right now.",
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "growth",
+                        "heat"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "profileInsights": {
+                      "type": "object",
+                      "properties": {
+                        "isPublic": {
+                          "description": "True when stock.ipoStatus is public; false when it is private or delisted; when the status is unknown, true if a stock ticker is present, otherwise null. Null also when no status has been read for the company yet, even if a stock ticker is present.",
+                          "anyOf": [
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "isFunded": {
+                          "description": "True when at least one funding round is known: the rounds list has a funding round, the round count exceeds the rounds list, or a last funding type is recorded. An IPO, a secondary sale, an acquisition, merger or buyout, a spin-out, a share repurchase, a bankruptcy or a closure is not a funding round. False when funding data was read and reports no funding round; null when no funding data has been read for the company yet.",
+                          "anyOf": [
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "isPublic",
+                        "isFunded"
+                      ],
+                      "additionalProperties": false
+                    },
                     "meta": {
                       "type": "object",
                       "properties": {
@@ -5545,12 +5819,15 @@
                     "websiteUrl",
                     "foundedYear",
                     "companyType",
+                    "operatingStatus",
                     "specialties",
+                    "aliases",
                     "slug",
                     "profileImageUrl",
                     "backgroundImageUrl",
                     "industries",
                     "naicsCodes",
+                    "categories",
                     "location",
                     "locations",
                     "domain",
@@ -5566,6 +5843,11 @@
                     "stock",
                     "acquisitions",
                     "exits",
+                    "technologies",
+                    "products",
+                    "webTraffic",
+                    "scores",
+                    "profileInsights",
                     "meta"
                   ],
                   "additionalProperties": false
@@ -5743,6 +6025,389 @@
                   "name": "Conflict",
                   "description": "A fresh profile could not be fetched; a cached profile exists but is older than the requested maxAgeSeconds. Retry the request, or raise maxAgeSeconds to accept the cached profile.",
                   "cachedProfileAgeSeconds": 5184000
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-EnrichLayer-Credit-Cost": {
+                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": 429,
+                  "name": "Too Many Requests",
+                  "description": "Rate limit exceeded. See https://enrichlayer.com/docs/guides/rate-limits"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-EnrichLayer-Credit-Cost": {
+                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": 500,
+                  "name": "Internal Server Error",
+                  "description": "Failed to fetch data"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-EnrichLayer-Credit-Cost": {
+                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": 503,
+                  "name": "Service Unavailable",
+                  "description": "Billing service unavailable"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v3/company/posts": {
+      "get": {
+        "operationId": "getCompanyPostsV3",
+        "summary": "Company Posts Endpoint",
+        "description": "Page through every post of a company page, newest first with undated posts last; each page is free. The `activities.posts` block of the Company Profile Endpoint is the first 10 posts of page 1. The archive is served from our store only, with no live fetch, and keeps growing as new posts are ingested, so a page can shift between requests. 404 means the company page is unknown to our store: the Company Profile Endpoint may still fetch such a company live, with an empty `activities.posts` until the archive ingests it. The route takes no `maxAgeSeconds`; one passed is ignored.",
+        "tags": [
+          "company"
+        ],
+        "x-codeSamples": [
+          {
+            "id": "curl",
+            "label": "cURL",
+            "lang": "bash",
+            "source": "curl -X GET \"https://api.enrichlayer.com/v3/company/posts?url=https%3A%2F%2Flinkedin.com%2Fcompany%2Fmicrosoft%2F&page=2&pageSize=100\" \\\n  -H \"Authorization: Bearer YOUR_API_KEY\""
+          },
+          {
+            "id": "js",
+            "label": "JavaScript",
+            "lang": "js",
+            "source": "const response = await fetch(\"https://api.enrichlayer.com/v3/company/posts?url=https%3A%2F%2Flinkedin.com%2Fcompany%2Fmicrosoft%2F&page=2&pageSize=100\", {\n  headers: { Authorization: \"Bearer YOUR_API_KEY\" }\n});\n\nconst page = await response.json();"
+          },
+          {
+            "id": "go",
+            "label": "Go",
+            "lang": "go",
+            "source": "req, _ := http.NewRequest(\"GET\", \"https://api.enrichlayer.com/v3/company/posts?url=https%3A%2F%2Flinkedin.com%2Fcompany%2Fmicrosoft%2F&page=2&pageSize=100\", nil)\nreq.Header.Set(\"Authorization\", \"Bearer YOUR_API_KEY\")\n\nresp, err := http.DefaultClient.Do(req)"
+          },
+          {
+            "id": "python",
+            "label": "Python",
+            "lang": "python",
+            "source": "import requests\n\nresponse = requests.get(\n    \"https://api.enrichlayer.com/v3/company/posts?url=https%3A%2F%2Flinkedin.com%2Fcompany%2Fmicrosoft%2F&page=2&pageSize=100\",\n    headers={\"Authorization\": \"Bearer YOUR_API_KEY\"},\n)\npage = response.json()"
+          },
+          {
+            "id": "java",
+            "label": "Java",
+            "lang": "java",
+            "source": "HttpRequest request = HttpRequest.newBuilder()\n    .uri(URI.create(\"https://api.enrichlayer.com/v3/company/posts?url=https%3A%2F%2Flinkedin.com%2Fcompany%2Fmicrosoft%2F&page=2&pageSize=100\"))\n    .header(\"Authorization\", \"Bearer YOUR_API_KEY\")\n    .build();\n\nHttpResponse<String> response = HttpClient.newHttpClient()\n    .send(request, HttpResponse.BodyHandlers.ofString());"
+          },
+          {
+            "id": "csharp",
+            "label": "C#",
+            "lang": "csharp",
+            "source": "using var client = new HttpClient();\nclient.DefaultRequestHeaders.Authorization =\n    new AuthenticationHeaderValue(\"Bearer\", \"YOUR_API_KEY\");\n\nvar page = await client.GetStringAsync(\"https://api.enrichlayer.com/v3/company/posts?url=https%3A%2F%2Flinkedin.com%2Fcompany%2Fmicrosoft%2F&page=2&pageSize=100\");"
+          }
+        ],
+        "parameters": [
+          {
+            "name": "url",
+            "in": "query",
+            "required": true,
+            "description": "Company or showcase page URL to look up.",
+            "example": "https://linkedin.com/company/microsoft/",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Page of the archive to return, counted from 1.",
+            "example": 2,
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "description": "Posts per page, from 1 to 100.",
+            "example": 100,
+            "schema": {
+              "default": 100,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-EnrichLayer-Credit-Cost": {
+                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "posts": {
+                      "description": "The requested page, newest first with undated posts last; empty past the end of the archive.",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "title": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "url": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "publishedDate": {
+                            "description": "Date as precise as the source gives it: YYYY, YYYY-MM or YYYY-MM-DD.",
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "likes": {
+                            "type": "number"
+                          },
+                          "comments": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "title",
+                          "url",
+                          "publishedDate",
+                          "likes",
+                          "comments"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "page": {
+                      "description": "The page returned, counted from 1.",
+                      "type": "number"
+                    },
+                    "pageSize": {
+                      "description": "The page size applied.",
+                      "type": "number"
+                    },
+                    "total": {
+                      "description": "Posts in the archive for this company.",
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "posts",
+                    "page",
+                    "pageSize",
+                    "total"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-EnrichLayer-Credit-Cost": {
+                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Invalid parameters": {
+                    "summary": "Invalid parameters",
+                    "value": {
+                      "code": 400,
+                      "name": "Bad Request",
+                      "description": "Please provide valid parameters"
+                    }
+                  },
+                  "Invalid company URL: bad encoding": {
+                    "summary": "Invalid company URL: bad encoding",
+                    "value": {
+                      "code": 400,
+                      "name": "Bad Request",
+                      "description": "Provided company identifier contains invalid encoding"
+                    }
+                  },
+                  "Invalid company URL: school page": {
+                    "summary": "Invalid company URL: school page",
+                    "value": {
+                      "code": 400,
+                      "name": "Bad Request",
+                      "description": "Please use /api/v2/school. See https://enrichlayer.com/docs/api/v2/school-api/school-profile"
+                    }
+                  },
+                  "Invalid company URL: not a company or showcase page": {
+                    "summary": "Invalid company URL: not a company or showcase page",
+                    "value": {
+                      "code": 400,
+                      "name": "Bad Request",
+                      "description": "Must be company or showcase URL"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-EnrichLayer-Credit-Cost": {
+                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": 401,
+                  "name": "Unauthorized",
+                  "description": "Invalid API key"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-EnrichLayer-Credit-Cost": {
+                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Account has been suspended": {
+                    "summary": "Account has been suspended",
+                    "value": {
+                      "code": 403,
+                      "name": "Forbidden",
+                      "description": "Account has been suspended. Please email support@enrichlayer.com for more information."
+                    }
+                  },
+                  "Account has been deleted": {
+                    "summary": "Account has been deleted",
+                    "value": {
+                      "code": 403,
+                      "name": "Forbidden",
+                      "description": "This account has been deleted. For further assistance, please contact support@enrichlayer.com"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-EnrichLayer-Credit-Cost": {
+                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": 404,
+                  "name": "Not Found",
+                  "description": "Company not found"
                 }
               }
             }

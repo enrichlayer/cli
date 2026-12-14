@@ -13,6 +13,7 @@ const NOT_RUN = /^(npm|npx|export|git|cd|node)\b/;
 const ANSWERS = {
   "/v3/person": { fullName: "Jane Example", headline: "CTO", location: { city: "Austin" }, experience: [{ title: "CTO" }] },
   "/v3/company": { name: "Acme", funding: { rounds: [] } },
+  "/v3/company/posts": { posts: [{ title: "We are hiring", url: "https://example.com/posts/1", publishedDate: "2026-11-30", likes: 12, comments: 3 }], page: 1, pageSize: 10, total: 1 },
   "/v3/company/search": [{ companyName: "Acme", domain: { resolved: "acme.com" } }],
   "/v3/company/logo": [{ companyName: "Acme", logoUrl: "https://example.com/acme.png" }],
   "/v3/email/prospect": { name: "Satya Nadella", emails: [{ email: "satya@example.com", validity: "valid" }] },
@@ -37,7 +38,7 @@ function shell(line, { cwd, env }) {
 }
 
 test("the README has the examples this test runs", () => {
-  assert.equal(examples(README).length, 15);
+  assert.equal(examples(README).length, 16);
 });
 
 test("every enrichlayer-v3 example in the README runs and exits with 0", async (t) => {

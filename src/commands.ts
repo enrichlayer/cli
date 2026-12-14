@@ -43,6 +43,19 @@ export const commandDefs: CommandDef[] = [
     description: ["Look up a company by its LinkedIn company or showcase page URL (--url).", SECTIONS, FRESHNESS].join(" "),
   },
   {
+    path: "/v3/company/posts",
+    rows: "posts",
+    description: [
+      "Page through the archive of posts of a company page (--url), newest first with undated posts last.",
+      "--url is the same LinkedIn company or showcase page URL as for the company command; --page is counted from 1 and --page-size is from 1 to 100.",
+      "Each page is free.",
+      "The archive is served from Enrich Layer's store only, with no live lookup, so the command has no --max-age-seconds.",
+      "A 404 (not found) means the store does not know the company page; the company command may still find such a company.",
+      "The archive keeps growing, so a page can shift between two requests.",
+      "The company command with --activities returns the first 10 posts of page 1.",
+    ].join(" "),
+  },
+  {
     path: "/v3/company/search",
     description:
       "Search companies by name (--q). Returns up to 10 matches with the company name, logo URL, domain, industry, size, location and LinkedIn URL; pass the LinkedIn URL to the company command for the full profile.",

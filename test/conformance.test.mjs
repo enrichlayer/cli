@@ -12,6 +12,7 @@ const COMMON_FLAGS = ["--format", "--fields", "--api-key", "--dry-run"];
 const FEWEST_FLAGS = {
   "/v3/person": ["--profile", "jane"],
   "/v3/company": ["--url", "https://www.linkedin.com/company/acme"],
+  "/v3/company/posts": ["--url", "https://www.linkedin.com/company/acme"],
   "/v3/company/search": ["--q", "acme"],
   "/v3/company/logo": ["--q", "acme.com"],
   "/v3/email/prospect": ["--full-name", "Jane Doe", "--domain", "acme.com"],
