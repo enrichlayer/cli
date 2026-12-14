@@ -116,6 +116,7 @@ test("wrong flags and values exit with 2 before any request", async (t) => {
   const cases = [
     [["person", "--profile", "jane", "--bogus"], "error: unknown option '--bogus'\n"],
     [["company"], "error: required option '--url <value>' not specified\n"],
+    [["company-posts", "--page", "2"], "error: required option '--url <value>' not specified\n"],
     [
       ["email-prospect", "--full-name", "Jane Doe", "--domain", "acme.com", "--limit", "11"],
       "error: option '--limit <value>' argument '11' is invalid. Expected a whole number from 1 to 10.\n",
@@ -388,4 +389,115 @@ test("--dry-run prints the request as JSON whatever the format", async (t) => {
   assert.equal(result.code, 0);
   assert.equal(JSON.parse(result.stdout).url, `${api.url}/v3/company/search?q=acme`);
   assert.equal(api.requests.length, 0);
+});
+
+const COMPANY_URL = "https://www.linkedin.com/company/acme";
+const POSTS_PAGE = {
+  posts: [
+    { title: "We are hiring", url: "https://example.com/posts/1", publishedDate: "2026-11-30", likes: 12, comments: 3 },
+    { title: "Founded", url: null, publishedDate: null, likes: 0, comments: 0 },
+  ],
+  page: 2,
+  pageSize: 2,
+  total: 4,
+};
+
+test("company-posts is in the help with --url, --page and --page-size, and without --max-age-seconds", async () => {
+  const all = await runCli(["--help"]);
+  const help = await runCli(["company-posts", "--help"]);
+
+  assert.equal(/^  company-posts \[options\] +Page through the archive of posts/m.test(all.stdout), true);
+  assert.deepEqual([help.code, help.stderr], [0, ""]);
+  assert.deepEqual(
+    help.stdout.match(/^  --[a-z-]+/gm),
+    ["  --url", "  --page", "  --page-size", "  --format", "  --fields", "  --api-key", "  --dry-run"],
+  );
+});
+
+test("company-posts asks for the given page of the archive and prints it with the cost and the request id", async (t) => {
+  const { api, env } = await withApi(t, () => ({ body: POSTS_PAGE, headers: headers(0, "req-posts") }));
+
+  const result = await runCli(["company-posts", "--url", COMPANY_URL, "--page", "2", "--page-size", "2"], { env });
+
+  assert.deepEqual(
+    api.requests.map(({ method, path, query }) => ({ method, path, query })),
+    [{ method: "GET", path: "/v3/company/posts", query: { url: COMPANY_URL, page: "2", pageSize: "2" } }],
+  );
+  assert.deepEqual(
+    { code: result.code, stdout: result.stdout, stderr: result.stderr },
+    { code: 0, stdout: `${JSON.stringify({ data: POSTS_PAGE, creditCost: 0, requestId: "req-posts" })}\n`, stderr: "" },
+  );
+});
+
+test("company-posts --dry-run prints the request for the page and sends nothing", async (t) => {
+  const { api, env } = await withApi(t);
+
+  const result = await runCli(["company-posts", "--url", COMPANY_URL, "--page", "2", "--page-size", "2", "--dry-run"], { env });
+
+  assert.deepEqual([result.code, result.stderr], [0, ""]);
+  assert.deepEqual(JSON.parse(result.stdout), {
+    dryRun: true,
+    method: "GET",
+    url: `${api.url}/v3/company/posts?url=https%3A%2F%2Fwww.linkedin.com%2Fcompany%2Facme&page=2&pageSize=2`,
+    headers: { Authorization: "Bearer <ENRICHLAYER_API_KEY>", Accept: "application/json", "User-Agent": `enrichlayer-cli-v3/${VERSION}` },
+  });
+  assert.equal(api.requests.length, 0);
+});
+
+test("company-posts has a row per post in a table and in csv, with the page, the page size and the total on each row", async (t) => {
+  const { env } = await withApi(t, () => ({ body: POSTS_PAGE, headers: headers(0, "req-posts") }));
+  const args = ["company-posts", "--url", COMPANY_URL, "--page", "2", "--page-size", "2"];
+
+  const table = await runCli([...args, "--format", "table"], { env });
+  const csv = await runCli([...args, "--format", "csv"], { env });
+  const picked = await runCli([...args, "--format", "csv", "--fields", "publishedDate,title"], { env });
+
+  assert.deepEqual([table.code, table.stdout, table.stderr], [
+    0,
+    [
+      "page  pageSize  total  title          url                          publishedDate  likes  comments",
+      "2     2         4      We are hiring  https://example.com/posts/1  2026-11-30     12     3",
+      "2     2         4      Founded                                                    0      0",
+      "",
+    ].join("\n"),
+    "credits charged: 0, request id: req-posts\n",
+  ]);
+  assert.deepEqual([csv.code, csv.stdout, csv.stderr], [
+    0,
+    [
+      "page,pageSize,total,title,url,publishedDate,likes,comments",
+      "2,2,4,We are hiring,https://example.com/posts/1,2026-11-30,12,3",
+      "2,2,4,Founded,,,0,0",
+      "",
+    ].join("\r\n"),
+    "credits charged: 0, request id: req-posts\n",
+  ]);
+  assert.deepEqual([picked.code, picked.stdout], [0, "publishedDate,title\r\n2026-11-30,We are hiring\r\n,Founded\r\n"]);
+});
+
+test("company-posts --format jsonl prints the page with all its posts on one line", async (t) => {
+  const { env } = await withApi(t, () => ({ body: POSTS_PAGE, headers: headers(0, "req-posts") }));
+
+  const result = await runCli(["company-posts", "--url", COMPANY_URL, "--page", "2", "--page-size", "2", "--format", "jsonl"], { env });
+
+  assert.deepEqual(
+    [result.code, result.stdout, result.stderr],
+    [0, `${JSON.stringify({ data: POSTS_PAGE, creditCost: 0, requestId: "req-posts" })}\n`, ""],
+  );
+});
+
+test("company-posts for a company page the store does not know exits with 4 and says it was not found", async (t) => {
+  const { env } = await withApi(t, () => ({ status: 404, body: { code: 404, name: "Not Found", description: "Company not found" }, headers: headers(0, "req-404") }));
+
+  const result = await runCli(["company-posts", "--url", COMPANY_URL], { env });
+
+  assert.deepEqual(
+    { code: result.code, stdout: result.stdout, stderr: result.stderr },
+    {
+      code: 4,
+      stdout: "",
+      stderr:
+        "error: Not found: Company not found. Check the identifier (URL, username, email or domain), or look it up by another identifier. (credits charged: 0, request id: req-404)\n",
+    },
+  );
 });
