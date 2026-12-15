@@ -48,7 +48,9 @@ A key on the command line stays in the shell history and is visible in the list 
 
 Every flag is the API parameter in words joined by hyphens: `maxAgeSeconds` is `--max-age-seconds`, `full_name` is `--full-name`. A section flag takes no value: `--work-email` sends `workEmail=include`, and without it the API leaves the section out. `enrichlayer-v3 <command> --help` describes every flag.
 
-The commands and flags follow v3 API 0.4.0. That version added the archive of posts of a company page: `company-posts` pages through it, newest first with undated posts last. Each page is free and comes from Enrich Layer's store without a live lookup, so the command has no `--max-age-seconds`; exit code 4 means the store does not know the company page, and `company` may still find such a company. `company --activities` returns the first 10 posts of the archive.
+The commands and flags follow v3 API 0.5.0.
+
+v3 API 0.4.0 added the archive of posts of a company page: `company-posts` pages through it, newest first with undated posts last. Each page is free and comes from Enrich Layer's store without a live lookup, so the command has no `--max-age-seconds`; exit code 4 means the store does not know the company page, and `company` may still find such a company. `company --activities` returns the first 10 posts of the archive.
 
 v3 API 0.3.0 renamed two `company` sections: `--funding-data` is now `--funding` and `--exit-data` is now `--exits`. A command with an old name stops with exit code 2 before any request and names the new flag. The fields of the answer were renamed in the same version, for example `experience.work` is now the list `experience`, and `--fields` paths written for the old names give empty columns.
 

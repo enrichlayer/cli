@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Enrich Layer API v3",
-    "version": "0.4.0",
+    "version": "0.5.0",
     "description": "Successful requests consume API credits. Failed requests (4xx/5xx) are not charged.",
     "contact": {
       "name": "Enrich Layer support",
@@ -510,7 +510,7 @@
                       ]
                     },
                     "currentCompanies": {
-                      "description": "Names of the employers in every ongoing position.",
+                      "description": "Names of the employers in the person's ongoing positions, each employer once.",
                       "type": "array",
                       "items": {
                         "anyOf": [
@@ -1856,7 +1856,7 @@
                           "type": "object",
                           "properties": {
                             "emails": {
-                              "description": "Only valid addresses are returned: an address at a consumer provider found on the profile is \"personal\", a prospected address is \"work\".",
+                              "description": "Only addresses that passed validation are returned: an address at a consumer provider found on the profile is \"personal\", a prospected address is \"work\". Check isDomainCatchall and isDisposable before sending.",
                               "type": "array",
                               "items": {
                                 "type": "object",
@@ -1865,16 +1865,6 @@
                                     "type": "string"
                                   },
                                   "normalized": {
-                                    "anyOf": [
-                                      {
-                                        "type": "string"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ]
-                                  },
-                                  "validity": {
                                     "anyOf": [
                                       {
                                         "type": "string"
@@ -1906,6 +1896,39 @@
                                       }
                                     ]
                                   },
+                                  "isDisposable": {
+                                    "description": "Whether the address is at a disposable (throwaway) email provider; null when not checked.",
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "isConsumer": {
+                                    "description": "Whether the address is at a consumer email provider such as Gmail or Yahoo; null when not checked.",
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "isDomainCatchall": {
+                                    "description": "Whether the domain accepts mail for any address (catch-all), so a passed validation does not prove the mailbox exists; null when unknown.",
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
                                   "type": {
                                     "description": "\"personal\" for an address at a consumer provider, \"work\" otherwise; null when not classified.",
                                     "anyOf": [
@@ -1925,9 +1948,11 @@
                                 "required": [
                                   "email",
                                   "normalized",
-                                  "validity",
                                   "validatedAt",
                                   "gateway",
+                                  "isDisposable",
+                                  "isConsumer",
+                                  "isDomainCatchall",
                                   "type"
                                 ],
                                 "additionalProperties": false
@@ -2072,7 +2097,11 @@
                       "description": "Gender inferred from the first name; null when it cannot be inferred.",
                       "anyOf": [
                         {
-                          "type": "string"
+                          "type": "string",
+                          "enum": [
+                            "male",
+                            "female"
+                          ]
                         },
                         {
                           "type": "null"
@@ -2313,11 +2342,53 @@
                       }
                     },
                     "recommendations": {
+                      "description": "Recommendations the person received.",
                       "anyOf": [
                         {
                           "type": "array",
                           "items": {
-                            "type": "string"
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "description": "Name of the person who wrote the recommendation; null when the source has none or shows a placeholder instead of a name.",
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "url": {
+                                "description": "Profile URL of the recommender; null when the source has none.",
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "text": {
+                                "description": "Text of the recommendation; null when the source has none.",
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "url",
+                              "text"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         {
@@ -2334,7 +2405,15 @@
                             "type": "object",
                             "properties": {
                               "title": {
-                                "type": "string"
+                                "description": "Text of the post; null when the post has no text, such as a bare repost.",
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               },
                               "url": {
                                 "anyOf": [
@@ -4087,6 +4166,39 @@
                                   }
                                 ]
                               },
+                              "isDisposable": {
+                                "description": "Whether the address is at a disposable (throwaway) email provider; null when not checked.",
+                                "anyOf": [
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "isConsumer": {
+                                "description": "Whether the address is at a consumer email provider such as Gmail or Yahoo; null when not checked.",
+                                "anyOf": [
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "isDomainCatchall": {
+                                "description": "Whether the domain accepts mail for any address (catch-all), so a passed validation does not prove the mailbox exists; null when unknown.",
+                                "anyOf": [
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
                               "type": {
                                 "description": "\"personal\" for an address at a consumer provider, \"work\" otherwise; null when not classified.",
                                 "anyOf": [
@@ -4109,6 +4221,9 @@
                               "validity",
                               "validatedAt",
                               "gateway",
+                              "isDisposable",
+                              "isConsumer",
+                              "isDomainCatchall",
                               "type"
                             ],
                             "additionalProperties": false
