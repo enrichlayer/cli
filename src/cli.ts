@@ -1,8 +1,10 @@
 #!/usr/bin/env node
+import { readFileSync } from "node:fs";
 import { CommanderError } from "commander";
 import { type Credentials, DASHBOARD_URL, isKeyInEnv, isValidKey, SIGN_IN_SOURCE } from "./auth/api-key.js";
 import { errorCode, keyFilePath, readKeyFile, removeKeyFile, saveKeyFile } from "./auth/key-file.js";
 import { defaultStore, resolveCredentials, SignInCredentials, sessionDir } from "./auth/sign-in.js";
+import { MAX_PROBLEMS, parseInput, runBatch, summarize } from "./batch.js";
 import { createV3Client, requestUrl } from "./client.js";
 import { apiBaseUrl, REQUEST_TIMEOUT_MS, RETRY_DELAYS_MS, USER_AGENT } from "./config.js";
 import { cutOffAdvice, describeFailure, EXIT_CODES } from "./errors.js";
@@ -44,11 +46,55 @@ function startIndicator(started: number): () => void {
   };
 }
 
-async function run({ def, params, apiKey, dryRun, format, fields }: CommandRun): Promise<void> {
-  const problem = def.checkParams?.(params);
+function dryRunRequest(url: string, credentials: Credentials) {
+  return {
+    method: "GET",
+    url,
+    headers: { Authorization: `Bearer <${credentials.source}>`, Accept: "application/json", "User-Agent": USER_AGENT },
+  };
+}
+
+async function readInput(input: string): Promise<string | null> {
+  if (input === "-") {
+    if (!process.stdin.isTTY) return readStdin();
+    fail("--input - reads the lines from stdin, not from the keyboard. Pipe them in, for example: cat input.jsonl | enrichlayer-v3 person --input -", EXIT_CODES.usage);
+    return null;
+  }
+  try {
+    return readFileSync(input, "utf8");
+  } catch (error) {
+    fail(`Could not read ${input} (${errorCode(error)}).`, EXIT_CODES.usage);
+    return null;
+  }
+}
+
+async function run(command: CommandRun): Promise<void> {
+  const { def, params, apiKey, dryRun, fields, input, maxCredits, skip } = command;
+  const format = command.format ?? "json";
+  if (input === undefined && (maxCredits !== undefined || skip !== undefined)) return fail("--max-credits and --skip work only with --input.", EXIT_CODES.usage);
+  if (input !== undefined && (command.format !== undefined || fields))
+    return fail("--input prints one JSON line per input line; --format and --fields do not apply.", EXIT_CODES.usage);
+  const problem = input === undefined ? def.checkParams?.(params) : null;
   if (problem) return fail(problem, EXIT_CODES.usage);
   if (fields && !FIELDS_FORMATS.includes(format))
     return fail("--fields works with --format table or csv; json, yaml and jsonl print the whole answer.", EXIT_CODES.usage);
+
+  let batch: ReturnType<typeof parseInput> | undefined;
+  if (input !== undefined) {
+    const text = await readInput(input);
+    if (text === null) return;
+    batch = parseInput(text, def, params);
+    const { problems, lines } = batch;
+    if (problems.length > 0) {
+      for (const line of problems.slice(0, MAX_PROBLEMS)) process.stderr.write(`error: ${line}\n`);
+      return fail(
+        `${problems.length > MAX_PROBLEMS ? `${problems.length} problems in the input, ${MAX_PROBLEMS} shown` : "The input is not valid"}; nothing was looked up or charged.`,
+        EXIT_CODES.usage,
+      );
+    }
+    if (lines.length === 0) return fail("The input has no lines.", EXIT_CODES.usage);
+    if ((skip ?? 0) > lines.length) return fail(`--skip ${skip} is more than the ${lines.length} lines of the input.`, EXIT_CODES.usage);
+  }
 
   const hasMaxAgeSeconds = v3Params[def.path].some((param) => param.name === "maxAgeSeconds");
   let credentials: Credentials;
@@ -70,19 +116,36 @@ async function run({ def, params, apiKey, dryRun, format, fields }: CommandRun):
       const failure = describeFailure(error, context);
       return fail(failure.message, failure.exitCode);
     }
-    return printJson({
-      dryRun: true,
-      method: "GET",
-      url: requestUrl(baseUrl, def.path, params),
-      headers: { Authorization: `Bearer <${credentials.source}>`, Accept: "application/json", "User-Agent": USER_AGENT },
-    });
+    if (!batch) return printJson({ dryRun: true, ...dryRunRequest(requestUrl(baseUrl, def.path, params), credentials) });
+    for (const { line, input: given } of batch.lines.slice(skip ?? 0))
+      process.stdout.write(`${JSON.stringify({ line, dryRun: true, input: given, ...dryRunRequest(requestUrl(baseUrl, def.path, { ...params, ...given }), credentials) })}\n`);
+    return;
   }
 
   const callV3 = createV3Client({ baseUrl, userAgent: USER_AGENT, credentials, timeoutMs: REQUEST_TIMEOUT_MS, retryDelaysMs: RETRY_DELAYS_MS });
   const controller = new AbortController();
   const stop = () => controller.abort();
-  const started = performance.now();
   process.once("SIGINT", stop);
+  if (batch) {
+    try {
+      const result = await runBatch({
+        def,
+        lines: batch.lines.slice(skip ?? 0),
+        defaults: params,
+        callV3,
+        context,
+        signal: controller.signal,
+        maxCredits,
+        write: (line) => process.stdout.write(`${line}\n`),
+      });
+      process.stderr.write(`${summarize(result, batch.lines.length, skip ?? 0)}\n`);
+      process.exitCode = result.exitCode;
+    } finally {
+      process.off("SIGINT", stop);
+    }
+    return;
+  }
+  const started = performance.now();
   const stopIndicator = startIndicator(started);
   try {
     const result = await callV3({ path: def.path, params, signal: controller.signal });

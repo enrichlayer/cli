@@ -1,7 +1,7 @@
 import { Argument, Command, InvalidArgumentError, Option } from "commander";
 import { type CommandDef, commandDefs } from "./commands.js";
 import { VERSION } from "./config.js";
-import { type V3Param, v3Params } from "./generated/v3-params.js";
+import { type V3Param, type V3Path, v3Params } from "./generated/v3-params.js";
 import { MCP_CLIENTS, type McpClient } from "./mcp-install.js";
 import { FORMATS, type Format } from "./output.js";
 
@@ -10,8 +10,11 @@ export interface CommandRun {
   params: Record<string, string | number>;
   apiKey?: string;
   dryRun: boolean;
-  format: Format;
+  format?: Format;
   fields?: string[];
+  input?: string;
+  maxCredits?: number;
+  skip?: number;
 }
 
 const DESCRIPTION =
@@ -28,7 +31,10 @@ function parseFields(value: string): string[] {
 }
 
 const EXIT_CODES_HELP =
-  "Exit codes: 0 done, 1 unexpected error, 2 wrong flags or values, 3 API key, sign-in or account, 4 not found, 5 not now, try again later, 6 no answer, the call may still be charged, 130 stopped with Ctrl-C.";
+  "Exit codes: 0 done, 1 unexpected error, 2 wrong flags or values, 3 API key, sign-in or account, 4 not found, 5 not now, try again later, 6 no answer, the call may still be charged, 7 a batch with failed or untried lines, 130 stopped with Ctrl-C.";
+
+const INPUT_HELP =
+  "Run the command once for every line of this file, or of stdin when the file is -. Each line is a JSON object of API parameters, for example {\"profile\": \"williamhgates\"}; flags given on the command are the defaults for every line. Prints one JSON line per input line.";
 
 export function flagFor(name: string): string {
   return name
@@ -67,11 +73,11 @@ export function renamedFlagsProblem(args: string[]): string | null {
   return `${list(flags)} ${flags.length === 1 ? "is not a flag" : "are not flags"} of ${command}; ${list(renames)}. Nothing was looked up or charged.`;
 }
 
-function isSection(param: V3Param): boolean {
+export function isSection(param: V3Param): boolean {
   return param.enum !== undefined && [...param.enum].sort().join() === "exclude,include" && param.default === "exclude";
 }
 
-function expectedNumber({ minimum, maximum }: V3Param): string {
+export function expectedNumber({ minimum, maximum }: V3Param): string {
   if (minimum !== undefined && maximum !== undefined) return `Expected a whole number from ${minimum} to ${maximum}.`;
   if (minimum !== undefined) return `Expected a whole number of ${minimum} or more.`;
   if (maximum !== undefined) return `Expected a whole number of ${maximum} or less.`;
@@ -96,11 +102,20 @@ export function optionFor(path: string, param: V3Param): Option {
   if (isSection(param)) return new Option(flag, param.description);
   const description = param.default === undefined ? param.description : `${param.description} (API default: ${param.default})`;
   const option = new Option(`${flag} <value>`, description);
-  if (param.required) option.makeOptionMandatory();
   if (param.enum) return option.choices(param.enum);
   if (param.type === "integer") return option.argParser(integerParser(param));
   if (param.type === "string") return option;
   throw new Error(`${path} ${param.name}: unsupported parameter type ${param.type}`);
+}
+
+/** The refusal for a required flag that is missing, worded as commander words it. */
+export function requiredProblem(path: V3Path, params: Record<string, unknown>): string | null {
+  const missing = v3Params[path].find((param) => param.required && params[param.name] === undefined);
+  return missing ? `required option '--${flagFor(missing.name)} <value>' not specified` : null;
+}
+
+function wholeNumber(minimum: number): (value: string) => number {
+  return integerParser({ name: "", required: false, type: "integer", minimum });
 }
 
 export type AuthAction = "save" | "status" | "remove" | "login" | "logout";
@@ -144,19 +159,28 @@ export function buildProgram({ run: onRun, auth: onAuth, mcpInstall: onMcpInstal
       .addOption(new Option("--fields <paths>", FIELDS_HELP).argParser(parseFields))
       .option("--api-key <key>", "API key; without it, ENRICHLAYER_API_KEY or the key file is used")
       .option("--dry-run", "Print the request instead of sending it; nothing is charged")
+      .addOption(new Option("--input <file>", INPUT_HELP))
+      .addOption(new Option("--max-credits <n>", "With --input: stop before the next call once this many credits have been charged. The last call can go over it.").argParser(wholeNumber(1)))
+      .addOption(new Option("--skip <n>", "With --input: skip the first n lines of the input, to resume after a stop. n is the number of lines already in the output.").argParser(wholeNumber(0)))
       .action(async (options: Record<string, unknown>) => {
         const given: Record<string, string | number> = {};
         for (const [attribute, param] of params) {
           const value = options[attribute];
           if (value !== undefined) given[param.name] = value === true ? "include" : (value as string | number);
         }
+        const input = options.input as string | undefined;
+        const problem = input === undefined ? requiredProblem(def.path, given) : null;
+        if (problem) command.error(`error: ${problem}`);
         await onRun({
           def,
           params: given,
           apiKey: options.apiKey as string | undefined,
           dryRun: options.dryRun === true,
-          format: (options.format as Format | undefined) ?? "json",
+          format: options.format as Format | undefined,
           fields: options.fields as string[] | undefined,
+          input,
+          maxCredits: options.maxCredits as number | undefined,
+          skip: options.skip as number | undefined,
         });
       });
   }

@@ -410,7 +410,7 @@ test("company-posts is in the help with --url, --page and --page-size, and witho
   assert.deepEqual([help.code, help.stderr], [0, ""]);
   assert.deepEqual(
     help.stdout.match(/^  --[a-z-]+/gm),
-    ["  --url", "  --page", "  --page-size", "  --format", "  --fields", "  --api-key", "  --dry-run"],
+    ["  --url", "  --page", "  --page-size", "  --format", "  --fields", "  --api-key", "  --dry-run", "  --input", "  --max-credits", "  --skip"],
   );
 });
 

@@ -140,7 +140,8 @@ export function createV3Client(options: ClientOptions): CallV3 {
 
         const creditCost = headerNumber(response.headers.get("x-enrichlayer-credit-cost"));
         const requestId = response.headers.get("x-request-id");
-        const retryable = response.status === 429 || response.status >= 500;
+        // A 5xx may already have been charged: repeat it only when the API says it cost nothing.
+        const retryable = response.status === 429 || (response.status >= 500 && creditCost === 0);
 
         if (retryable && attempt < options.retryDelaysMs.length) {
           await response.body?.cancel();

@@ -14,6 +14,7 @@ export const EXIT_CODES = {
   notFound: 4,
   notNow: 5,
   noAnswer: 6,
+  someFailed: 7,
   stopped: 130,
 } as const;
 
