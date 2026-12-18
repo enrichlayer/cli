@@ -11,6 +11,7 @@ const CLI_PATH = fileURLToPath(new URL("../build/cli.js", import.meta.url));
 const NOT_RUN = /^(npm|npx|export|git|cd|node)\b/;
 
 const ANSWERS = {
+  "/v3/person/search": { results: [{ personId: "p1", firstName: "Jane", lastNameMasked: "D***e", location: { city: "Accra" }, currentRoles: [] }], totalCount: 1, totalCountRelation: "eq", nextToken: null },
   "/v3/person": { fullName: "Jane Example", headline: "CTO", location: { city: "Austin" }, experience: [{ title: "CTO" }] },
   "/v3/company": { name: "Acme", funding: { rounds: [] } },
   "/v3/company/posts": { posts: [{ title: "We are hiring", url: "https://example.com/posts/1", publishedDate: "2026-11-30", likes: 12, comments: 3 }], page: 1, pageSize: 10, total: 1 },
@@ -38,7 +39,7 @@ function shell(line, { cwd, env }) {
 }
 
 test("the README has the examples this test runs", () => {
-  assert.equal(examples(README).length, 20);
+  assert.equal(examples(README).length, 27);
 });
 
 test("every enrichlayer-v3 example in the README runs and exits with 0", async (t) => {
@@ -53,7 +54,8 @@ test("every enrichlayer-v3 example in the README runs and exits with 0", async (
   chmodSync(join(bin, "enrichlayer-v3"), 0o755);
   writeFileSync(join(work, "key.txt"), "sk-readme-test\n");
   writeFileSync(join(work, "input.jsonl"), '{"profile":"williamhgates"}\n{"profile":"satyanadella","workEmail":"include"}\n{"email":"jane@example.com"}\n');
-  const env = { PATH: `${bin}:${process.env.PATH}`, HOME: home, ENRICHLAYER_API_KEY: "sk-readme-test", ENRICHLAYER_API_BASE_URL: api.url };
+  writeFileSync(join(work, "search.json"), '{"filters": {"currentRole": {"title": "head of talent", "company": {"domain": ["example.com"]}}}, "pageSize": 5}\n');
+  const env = { PATH: `${bin}:${process.env.PATH}`, HOME: home, ENRICHLAYER_API_KEY: "sk-readme-test", ENRICHLAYER_API_BASE_URL: api.url, TOKEN: "next-page-token", PERSON_ID: "p1_exampleexampleexample01" };
 
   for (const line of examples(README)) {
     await t.test(line, async () => {

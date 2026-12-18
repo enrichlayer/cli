@@ -1,6 +1,6 @@
 # Enrich Layer v3 CLI
 
-Command-line client for the Enrich Layer v3 API: person and company profiles, company search and logos, work email search and email validation. It is a separate tool from the v2 CLI (`el`).
+Command-line client for the Enrich Layer v3 API: person and company profiles, people search, company search and logos, work email search and email validation. It is a separate tool from the v2 CLI (`el`).
 
 ## Install
 
@@ -38,7 +38,8 @@ A key on the command line stays in the shell history and is visible in the list 
 
 | Command | Endpoint | Flags |
 |---|---|---|
-| `person` | `GET /v3/person` | exactly one of `--profile`, `--email`, `--twitter`, `--facebook`, `--github`; sections `--social-link`, `--phone-number`, `--personal-email`, `--work-email`, `--career-insight`, `--developer-profile`, `--activities`; `--max-age-seconds` |
+| `person` | `GET /v3/person` | exactly one of `--profile`, `--email`, `--twitter`, `--facebook`, `--github`, `--person-id`; sections `--social-link`, `--phone-number`, `--personal-email`, `--work-email`, `--career-insight`, `--developer-profile`, `--activities`; `--max-age-seconds` |
+| `person-search` | `POST /v3/person/search` | `--body` (required: a JSON file, or `-` for stdin); `--page-size` (0–100), `--next-token` |
 | `company` | `GET /v3/company` | `--url` (required); sections `--funding`, `--exits`, `--acquisitions`, `--extra`, `--activities`; `--max-age-seconds` |
 | `company-posts` | `GET /v3/company/posts` | `--url` (required); `--page` (from 1), `--page-size` (1–100) |
 | `company-search` | `GET /v3/company/search` | `--q` (required) |
@@ -48,7 +49,9 @@ A key on the command line stays in the shell history and is visible in the list 
 
 Every flag is the API parameter in words joined by hyphens: `maxAgeSeconds` is `--max-age-seconds`, `full_name` is `--full-name`. A section flag takes no value: `--work-email` sends `workEmail=include`, and without it the API leaves the section out. `enrichlayer-v3 <command> --help` describes every flag.
 
-The commands and flags follow v3 API 0.5.0.
+The commands and flags follow v3 API 0.6.0.
+
+v3 API 0.6.0 added `person-search` and the `--person-id` flag of `person`; see [Person search](#person-search).
 
 v3 API 0.4.0 added the archive of posts of a company page: `company-posts` pages through it, newest first with undated posts last. Each page is free and comes from Enrich Layer's store without a live lookup, so the command has no `--max-age-seconds`; exit code 4 means the store does not know the company page, and `company` may still find such a company. `company --activities` returns the first 10 posts of the archive.
 
@@ -56,6 +59,7 @@ v3 API 0.3.0 renamed two `company` sections: `--funding-data` is now `--funding`
 
 ```sh
 enrichlayer-v3 person --profile williamhgates --work-email
+echo '{"filters":{"location":{"countryCode":["GH"]}},"pageSize":5}' | enrichlayer-v3 person-search --body -
 enrichlayer-v3 company --url https://www.linkedin.com/company/microsoft --funding
 enrichlayer-v3 company-posts --url https://www.linkedin.com/company/microsoft --page-size 10
 enrichlayer-v3 company-search --q microsoft
@@ -86,17 +90,54 @@ enrichlayer-v3 person --profile williamhgates --format csv --fields fullName,hea
 
 ### Tables and CSV
 
-- A list answer (`company-search`, `company-logo`) has a row per match, work email candidates (`email-prospect`) have a row each with the name repeated, posts (`company-posts`) have a row each with `page`, `pageSize` and `total` repeated, and any other answer is one row. A table of one row lists one field per line.
+- A list answer (`company-search`, `company-logo`) has a row per match, work email candidates (`email-prospect`) have a row each with the name repeated, posts (`company-posts`) have a row each with `page`, `pageSize` and `total` repeated, people (`person-search`) have a row each with `totalCount`, `totalCountRelation` and `nextToken` repeated, and any other answer is one row. A table of one row lists one field per line.
 - Nested objects become dotted columns such as `location.city`. A list of plain values stays in one cell as JSON, such as `["a","b"]`.
 - Lists of objects, such as `experience` or `education`, are left out, and a line on stderr names them with their sizes. `--fields` shows them: each item gets its number in the path, as in `experience.0.title`, and a path through a list without a number, such as `experience.title`, takes the field from every item.
 - `--fields` takes paths separated by commas and picks the columns in that order. A field the answer does not have gives an empty column. `--fields` works only with `table` and `csv`; `json`, `yaml` and `jsonl` always print the whole answer.
-- The credits charged and the request id go to stderr as `credits charged: 1, request id: …`, so stdout holds only the table or the CSV.
+- The credits charged and the request id go to stderr as `credits charged: 1, request id: …`, so stdout holds only the table or the CSV. For `person-search` the line also has the free results left.
 - In CSV, a text value that starts with `=`, `+`, `-`, `@`, a tab or a carriage return is written with an apostrophe in front, so that a spreadsheet does not run it as a formula: `+1 425 555 0100` is written as `'+1 425 555 0100`.
 - Control characters in the answer, which could act on a terminal, are replaced with the replacement character (U+FFFD) in tables and CSV. Tables also turn line breaks into spaces.
 
+## Person search
+
+`person-search` searches people by filters and prints a page of teasers: `personId`, `firstName`, `lastNameMasked` (the last name with letters hidden, like `D***e`), `location` and `currentRoles`. It is a beta endpoint and may change. The request is a JSON object, read from the file given to `--body`, or from stdin with `--body -`. It needs `filters`, an object with at least one field; `exclude`, `pageSize`, `nextToken` and `enrich` are optional. The API checks everything inside the body, and answers a mistake with a 400 that names the field (exit code 2, no charge).
+
+```sh
+cat > search.json <<'JSON'
+{"filters": {"currentRole": {"title": "head of talent", "company": {"domain": ["example.com"]}}}, "pageSize": 5}
+JSON
+enrichlayer-v3 person-search --body search.json
+echo '{"filters":{"location":{"countryCode":["GH"]}}}' | enrichlayer-v3 person-search --body - --page-size 0
+enrichlayer-v3 person-search --body search.json --format table --fields personId,firstName,lastNameMasked,location.city,currentRoles.0.title,currentRoles.0.company.name
+```
+
+### What a call costs
+
+A search without `enrich` costs no credits. Each person it returns uses one of the free results of the plan, and when they run out the API answers 429 and the CLI exits with 5 and says when they reset; it does not repeat that call. The answer carries `freeResults` next to `creditCost`: `limit`, `remaining` and `resetSeconds`, from the headers of the API. `--page-size 0` returns only `totalCount`, the number of people who match, and uses none, so use it to count. Ask for few people: the default page is 10.
+
+`enrich` in the body returns full profiles in the results, with the same section flags as `person` (`socialLink`, `phoneNumber`, `personalEmail`, `workEmail`, `careerInsight`, `developerProfile`). Each enriched person is charged like a `person` call with the same flags, a page can have at most 25, and the balance must cover the whole page. The CLI does not ask before it sends such a body: look at it with `--dry-run` first.
+
+### Paging
+
+When there is a next page the answer has `nextToken`. Send the same body again with that token; the file stays as it is:
+
+```sh
+enrichlayer-v3 person-search --body search.json --next-token "$TOKEN"
+```
+
+`--page-size` and `--next-token` replace the same keys of the body, and `--page-size` may change between pages. A change to `filters`, `exclude` or `enrich` between pages ends the search: the API answers 410, and the CLI exits with 2 and asks to run again without `--next-token`. The last page has no `nextToken`, and without `enrich` a search pages through at most 10,000 people.
+
+A teaser is not a profile. To get the profile of a person, pass the `personId` to `person`; it is charged like any `person` call:
+
+```sh
+enrichlayer-v3 person --person-id "$PERSON_ID"
+```
+
+`--input`, `--max-credits` and `--skip` are not available for `person-search`; they stop with exit code 2.
+
 ## Batch input
 
-`--input <file>` runs a command once for every line of a file; `--input -` reads the lines from stdin. It works with all seven commands. Every line is one JSON object, with the API parameter names as keys, as the flags are written without the hyphens (`profile`, `workEmail`, `maxAgeSeconds`, `full_name`). A section takes `"include"` or `true`.
+`--input <file>` runs a command once for every line of a file; `--input -` reads the lines from stdin. It works with every command except `person-search`. Every line is one JSON object, with the API parameter names as keys, as the flags are written without the hyphens (`profile`, `workEmail`, `maxAgeSeconds`, `full_name`). A section takes `"include"` or `true`.
 
 ```jsonl
 {"profile": "williamhgates"}
@@ -216,20 +257,21 @@ To remove the server, use the client itself, for example `claude mcp remove enri
 |---|---|
 | 0 | the answer arrived, or `--dry-run` passed |
 | 1 | unexpected error, or `mcp install` did not add the server |
-| 2 | wrong flags or values, including a request the API rejected as invalid (400) |
+| 2 | wrong flags or values, including a request the API rejected as invalid (400) and a `person-search` that ended between pages (410) |
 | 3 | API key, sign-in or account: no key and no sign-in, a malformed key, a key file or a sign-in file that cannot be used, a rejected key or sign-in (401), a sign-in that was declined, expired or revoked, access denied or not enough credits (403) |
 | 4 | not found (404) |
-| 5 | not now: no fresh enough copy (409), rate limit (429), the API or the sign-in server unavailable (5xx) or not reachable |
+| 5 | not now: no fresh enough copy (409), rate limit (429), the free results of `person-search` used up (429), the API or the sign-in server unavailable (5xx) or not reachable |
 | 6 | the answer did not arrive (timeout or a broken connection); the call may still be charged |
 | 7 | `--input` only: the batch ended with failed lines, or `--max-credits` stopped it |
 | 130 | stopped with Ctrl-C |
 
 ## Dry run
 
-`--dry-run` makes every check of a real call, the API key included, and prints the request as JSON instead of sending it, so nothing is charged. With `--input` it checks all lines and prints one such request per line. The key itself is not printed: the `Authorization` header shows where it came from. With a sign-in it checks the stored sign-in without renewing it and without asking the sign-in server, so a sign-in that was revoked still passes.
+`--dry-run` makes every check of a real call, the API key included, and prints the request as JSON instead of sending it, so nothing is charged. With `--input` it checks all lines and prints one such request per line. For `person-search` it prints the method `POST`, the address and the JSON body, after the flags have replaced their keys in it. The key itself is not printed: the `Authorization` header shows where it came from. With a sign-in it checks the stored sign-in without renewing it and without asking the sign-in server, so a sign-in that was revoked still passes.
 
 ```sh
 enrichlayer-v3 person --profile williamhgates --dry-run
+echo '{"filters":{"location":{"countryCode":["GH"]}},"pageSize":5}' | enrichlayer-v3 person-search --body - --dry-run
 ```
 
 ## Long calls
@@ -238,7 +280,7 @@ enrichlayer-v3 person --profile williamhgates --dry-run
 
 Ctrl-C stops waiting and exits with 130. The CLI stops waiting by itself after about 5 minutes and exits with 6. In both cases the call may still be charged: to get the copy that was saved in the meantime, run the same command without `--max-age-seconds` instead of repeating a live lookup.
 
-A call is retried only when the API answers 429, or answers 5xx with a credit cost of exactly 0, at most twice, and never after a timeout or a broken connection. A 5xx that does not state the cost, or states one above 0, may already have been charged, so it is not repeated. This holds for single calls too; run such a call again yourself if you want it. With a sign-in, a 401 renews the sign-in and repeats the call once.
+A call is retried only when the API answers 429 without asking for more than 30 seconds of waiting, or answers 5xx with a credit cost of exactly 0, at most twice, and never after a timeout or a broken connection. A 5xx that does not state the cost, or states one above 0, may already have been charged, so it is not repeated. This holds for single calls too; run such a call again yourself if you want it. With a sign-in, a 401 renews the sign-in and repeats the call once.
 
 ## Environment
 

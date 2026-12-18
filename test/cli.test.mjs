@@ -94,10 +94,10 @@ test("a person without an identifier or with two is refused before any request",
   const none = await runCli(["person", "--work-email"], { env });
   const two = await runCli(["person", "--profile", "jane", "--email", "jane@acme.com"], { env });
 
-  assert.deepEqual([none.code, none.stderr], [2, "error: Pass exactly one of --profile, --email, --twitter, --facebook, --github.\n"]);
+  assert.deepEqual([none.code, none.stderr], [2, "error: Pass exactly one of --profile, --email, --twitter, --facebook, --github, --person-id.\n"]);
   assert.deepEqual(
     [two.code, two.stderr],
-    [2, "error: Pass exactly one of --profile, --email, --twitter, --facebook, --github — got --profile, --email.\n"],
+    [2, "error: Pass exactly one of --profile, --email, --twitter, --facebook, --github, --person-id — got --profile, --email.\n"],
   );
   assert.equal(api.requests.length, 0);
 });

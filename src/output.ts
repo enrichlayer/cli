@@ -211,6 +211,8 @@ export function render({ result, format, fields, rowsPath, isTerminal }: RenderO
   const rows = rowsOf(recordsOf(result.data, rowsPath), fields, hidden);
   const isList = Array.isArray(result.data) || rowsPath !== undefined;
   const stdout = format === "table" ? renderTable(rows, isList) : renderCsv(rows);
-  const cost = `credits charged: ${result.creditCost ?? "unknown"}, request id: ${result.requestId ?? "unknown"}`;
+  const free = result.freeResults;
+  const freeText = free ? `, free results left: ${free.remaining ?? "unknown"} of ${free.limit ?? "unknown"}, reset in ${free.resetSeconds ?? "unknown"} s` : "";
+  const cost = `credits charged: ${result.creditCost ?? "unknown"}${freeText}, request id: ${result.requestId ?? "unknown"}`;
   return { stdout, notes: [...hiddenNote(hidden), cost] };
 }

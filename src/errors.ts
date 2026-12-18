@@ -3,6 +3,8 @@ import { OAuthError, SignInUnavailableError } from "./auth/oauth.js";
 import { NotSignedInError } from "./auth/sign-in.js";
 import { V3ApiError, V3InterruptedError, V3NetworkError, V3TimeoutError } from "./client.js";
 
+const MINUTE_SECONDS = 60;
+const HOUR_SECONDS = 3_600;
 const DAY_SECONDS = 86_400;
 const SUPPORT_EMAIL = "support@enrichlayer.com";
 
@@ -40,6 +42,12 @@ function details(error: V3ApiError | V3InterruptedError): string {
   const parts = [`credits charged: ${error.creditCost ?? "unknown"}`];
   if (error.requestId) parts.push(`request id: ${error.requestId}`);
   return ` (${parts.join(", ")})`;
+}
+
+function resetIn(seconds: number): string {
+  if (seconds < DAY_SECONDS) return `about ${Math.ceil(seconds / HOUR_SECONDS)} h`;
+  const days = Math.round(seconds / DAY_SECONDS);
+  return `about ${days} ${days === 1 ? "day" : "days"}`;
 }
 
 function apiFailure(error: V3ApiError, keySource: KeySource): Failure {
@@ -83,6 +91,13 @@ function apiFailure(error: V3ApiError, keySource: KeySource): Failure {
         : " Run again later, or raise --max-age-seconds to accept an older cached copy.";
     return { message: `No copy is fresh enough and a live lookup did not succeed: ${reason}.${cached}`, exitCode: EXIT_CODES.notNow };
   }
+  if (error.status === 410)
+    return { message: `The search ended: ${reason}. Run again without --next-token.`, exitCode: EXIT_CODES.usage };
+  if (error.status === 429 && error.retryAfterSeconds !== null && error.retryAfterSeconds > MINUTE_SECONDS)
+    return {
+      message: `Free search results used up: ${reason}. They reset in ${error.retryAfterSeconds} s (${resetIn(error.retryAfterSeconds)}); run the search again after that.`,
+      exitCode: EXIT_CODES.notNow,
+    };
   if (error.status === 429)
     return {
       message: `Rate limit reached for this account: ${reason}. The limit is counted per account, and new accounts have a very small limit until their first payment; wait a minute and run again.`,
