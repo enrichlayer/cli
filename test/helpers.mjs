@@ -13,7 +13,10 @@ export async function startApi(respond) {
   const requests = [];
   const server = createHttpServer(async (req, res) => {
     const url = new URL(req.url, "http://localhost");
-    const request = { method: req.method, path: url.pathname, query: Object.fromEntries(url.searchParams), headers: req.headers };
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const sent = Buffer.concat(chunks).toString("utf8");
+    const request = { method: req.method, path: url.pathname, query: Object.fromEntries(url.searchParams), headers: req.headers, body: sent === "" ? undefined : sent };
     requests.push(request);
     const reply = await respond(request, requests.length);
     if (reply.delayMs) await new Promise((resolve) => setTimeout(resolve, reply.delayMs));

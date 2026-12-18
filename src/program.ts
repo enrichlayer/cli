@@ -13,6 +13,7 @@ export interface CommandRun {
   format?: Format;
   fields?: string[];
   input?: string;
+  body?: string;
   maxCredits?: number;
   skip?: number;
 }
@@ -35,6 +36,9 @@ const EXIT_CODES_HELP =
 
 const INPUT_HELP =
   "Run the command once for every line of this file, or of stdin when the file is -. Each line is a JSON object of API parameters, for example {\"profile\": \"williamhgates\"}; flags given on the command are the defaults for every line. Prints one JSON line per input line.";
+
+const BODY_HELP =
+  "The request as JSON: a file, or - for stdin. It needs filters, an object; exclude, pageSize, nextToken and enrich are optional, for example {\"filters\": {\"location\": {\"countryCode\": [\"GH\"]}}, \"pageSize\": 5}. The API checks the rest and answers a mistake with a 400 that names the field, free of charge.";
 
 export function flagFor(name: string): string {
   return name
@@ -154,14 +158,15 @@ export function buildProgram({ run: onRun, auth: onAuth, mcpInstall: onMcpInstal
       params.set(option.attributeName(), param);
       command.addOption(option);
     }
+    if (def.body) command.addOption(new Option("--body <file>", BODY_HELP));
     command
       .addOption(new Option("--format <name>", "Output format: json (default), table, csv, yaml or jsonl.").choices(FORMATS))
       .addOption(new Option("--fields <paths>", FIELDS_HELP).argParser(parseFields))
       .option("--api-key <key>", "API key; without it, ENRICHLAYER_API_KEY or the key file is used")
       .option("--dry-run", "Print the request instead of sending it; nothing is charged")
-      .addOption(new Option("--input <file>", INPUT_HELP))
-      .addOption(new Option("--max-credits <n>", "With --input: stop before the next call once this many credits have been charged. The last call can go over it.").argParser(wholeNumber(1)))
-      .addOption(new Option("--skip <n>", "With --input: skip the first n lines of the input, to resume after a stop. n is the number of lines already in the output.").argParser(wholeNumber(0)))
+      .addOption(new Option("--input <file>", INPUT_HELP).hideHelp(def.body === true))
+      .addOption(new Option("--max-credits <n>", "With --input: stop before the next call once this many credits have been charged. The last call can go over it.").argParser(wholeNumber(1)).hideHelp(def.body === true))
+      .addOption(new Option("--skip <n>", "With --input: skip the first n lines of the input, to resume after a stop. n is the number of lines already in the output.").argParser(wholeNumber(0)).hideHelp(def.body === true))
       .action(async (options: Record<string, unknown>) => {
         const given: Record<string, string | number> = {};
         for (const [attribute, param] of params) {
@@ -179,6 +184,7 @@ export function buildProgram({ run: onRun, auth: onAuth, mcpInstall: onMcpInstal
           format: options.format as Format | undefined,
           fields: options.fields as string[] | undefined,
           input,
+          body: options.body as string | undefined,
           maxCredits: options.maxCredits as number | undefined,
           skip: options.skip as number | undefined,
         });

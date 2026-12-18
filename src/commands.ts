@@ -4,6 +4,7 @@ export interface CommandDef {
   path: V3Path;
   description: string;
   rows?: string;
+  body?: true;
   renamedParams?: Record<string, string>;
   checkParams?: (params: Record<string, unknown>) => string | null;
 }
@@ -40,6 +41,22 @@ export const commandDefs: CommandDef[] = [
       const flags = PERSON_IDENTIFIERS.map(flagOf).join(", ");
       return `Pass exactly one of ${flags}${given.length > 1 ? ` — got ${given.join(", ")}` : ""}.`;
     },
+  },
+  {
+    path: "/v3/person/search",
+    rows: "results",
+    body: true,
+    description: [
+      "Search people by filters and get a page of teasers: personId, first name, masked last name, location and current roles.",
+      "--body is a JSON file, or - for stdin, with the request: filters (required), exclude, pageSize, nextToken and enrich.",
+      "--page-size and --next-token replace the same keys of the body, so the next page is the same command with --next-token.",
+      "A search without enrich costs no credits; each person returned uses one of the plan's free results, and the answer shows how many are left in freeResults.",
+      "--page-size 0 only counts and uses none.",
+      "enrich in the body returns full profiles; every enriched person is charged like the person command, and a page can have at most 25.",
+      "Pass the personId of a teaser to person --person-id for its profile.",
+      "A change to filters, exclude or enrich between pages ends the search (exit code 2); run it again without --next-token.",
+      "This API is in beta and may change.",
+    ].join(" "),
   },
   {
     path: "/v3/company",

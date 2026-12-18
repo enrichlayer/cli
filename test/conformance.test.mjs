@@ -1,16 +1,24 @@
 import { runCli, startApi } from "./helpers.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { commandDefs } from "../build/commands.js";
 import { buildProgram, commandName, flagFor, optionFor } from "../build/program.js";
 import { readSpec } from "../scripts/spec-files.mjs";
 
 const spec = await readSpec();
 const program = buildProgram({ run: async () => {}, auth: async () => {}, mcpInstall: () => {} });
-const COMMON_FLAGS = ["--format", "--fields", "--api-key", "--dry-run", "--input", "--max-credits", "--skip"];
+const COMMON_FLAGS = ["--format", "--fields", "--api-key", "--dry-run", "--input", "--max-credits", "--skip", "--body"];
+
+const BODY_FILE = join(mkdtempSync(join(tmpdir(), "enrichlayer-cli-conformance-")), "body.json");
+const BODY = { filters: { firstName: "jane" } };
+writeFileSync(BODY_FILE, JSON.stringify(BODY));
 
 const FEWEST_FLAGS = {
   "/v3/person": ["--profile", "jane"],
+  "/v3/person/search": ["--body", BODY_FILE],
   "/v3/company": ["--url", "https://www.linkedin.com/company/acme"],
   "/v3/company/posts": ["--url", "https://www.linkedin.com/company/acme"],
   "/v3/company/search": ["--q", "acme"],
@@ -21,12 +29,20 @@ const FEWEST_FLAGS = {
 
 const ONE_OF = { "/v3/person": ["profile", "email", "twitter", "facebook", "github", "personId"] };
 
+function bodyParams(path) {
+  const schema = spec.paths[path].post?.requestBody?.content?.["application/json"]?.schema ?? {};
+  return Object.entries(schema.properties ?? {})
+    .filter(([, property]) => ["string", "integer"].includes(property.type))
+    .map(([name, property]) => ({ name, in: "body", required: schema.required?.includes(name) === true, schema: property }));
+}
+
 function specParams(path) {
   const item = spec.paths[path];
   const params = [...(item.parameters ?? []), ...(item.get?.parameters ?? [])];
   for (const param of params) assert.equal(param.$ref, undefined, `${path}: $ref params are not handled by this check`);
-  return params.filter((param) => param.in === "query");
+  return [...params.filter((param) => param.in === "query"), ...bodyParams(path)];
 }
+
 
 function isSection(param) {
   const values = param.schema.enum;
@@ -127,7 +143,9 @@ test("whole numbers outside the spec bounds are refused before any request, and 
         if (bound === undefined) continue;
         const result = await runCli([...base, flag, String(bound), "--dry-run"], { env });
         assert.equal(result.code, 0, `${path} ${param.name}=${bound}: exit code`);
-        assert.equal(new URL(JSON.parse(result.stdout).url).searchParams.get(param.name), String(bound));
+        const dryRun = JSON.parse(result.stdout);
+        if (param.in === "body") assert.equal(dryRun.body[param.name], bound);
+        else assert.equal(new URL(dryRun.url).searchParams.get(param.name), String(bound));
       }
     }
   }
@@ -145,14 +163,24 @@ test("a command sends every given parameter under its spec name, and nothing els
     for (const chosen of oneOf) {
       const given = params.filter((param) => !ONE_OF[path]?.includes(param.name) || param.name === chosen);
       const samples = given.map((param) => [param.name, sample(param)]);
-      const result = await runCli([commandName(path), ...samples.flatMap(([, { args }]) => args)], { env });
+      const result = await runCli([commandName(path), ...(spec.paths[path].post ? ["--body", BODY_FILE] : []), ...samples.flatMap(([, { args }]) => args)], { env });
       const request = api.requests.at(-1);
 
       assert.equal(result.code, 0, `${path}: exit code, stderr ${result.stderr}`);
-      assert.equal(request.method, "GET");
+      const isBodied = ([name]) => params.find((param) => param.name === name).in === "body";
+      const bodied = samples.filter(isBodied);
+      const queried = samples.filter((entry) => !isBodied(entry));
+      assert.equal(request.method, spec.paths[path].post ? "POST" : "GET");
       assert.equal(request.path, path);
-      assert.deepEqual(request.query, Object.fromEntries(samples.map(([name, { sent }]) => [name, sent])), `${path}: query`);
+      assert.deepEqual(request.query, Object.fromEntries(queried.map(([name, { sent }]) => [name, sent])), `${path}: query`);
+      if (spec.paths[path].post)
+        assert.deepEqual(
+          JSON.parse(request.body),
+          { ...BODY, ...Object.fromEntries(bodied.map(([name, { sent }]) => [name, params.find((param) => param.name === name).schema.type === "integer" ? Number(sent) : sent])) },
+          `${path}: body`,
+        );
       for (const name of Object.keys(request.query)) sentNames.add(name);
+      for (const [name] of bodied) sentNames.add(name);
     }
     assert.deepEqual([...sentNames].sort(), params.map((param) => param.name).sort(), `${path}: every parameter sent`);
   }
@@ -167,9 +195,10 @@ test("a command with the fewest flags sends only them", async (t) => {
     const expected = {};
     for (let index = 0; index < args.length; index += 2) {
       const param = specParams(path).find((candidate) => `--${flagFor(candidate.name)}` === args[index]);
-      expected[param.name] = args[index + 1];
+      if (param) expected[param.name] = args[index + 1];
     }
     assert.deepEqual(api.requests.at(-1).query, expected, `${path}: query`);
+    if (spec.paths[path].post) assert.deepEqual(JSON.parse(api.requests.at(-1).body), BODY, `${path}: body`);
   }
 });
 
