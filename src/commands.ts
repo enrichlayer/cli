@@ -8,7 +8,11 @@ export interface CommandDef {
   checkParams?: (params: Record<string, unknown>) => string | null;
 }
 
-const PERSON_IDENTIFIERS = ["profile", "email", "twitter", "facebook", "github"];
+const PERSON_IDENTIFIERS = ["profile", "email", "twitter", "facebook", "github", "personId"];
+
+function flagOf(name: string): string {
+  return `--${name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
+}
 
 function isGiven(value: unknown): boolean {
   return typeof value === "string" ? value.trim() !== "" : value !== undefined;
@@ -25,15 +29,15 @@ export const commandDefs: CommandDef[] = [
   {
     path: "/v3/person",
     description: [
-      "Look up one person by exactly one identifier: --profile (LinkedIn profile URL or username), --email, --twitter, --facebook or --github.",
+      "Look up one person by exactly one identifier: --profile (LinkedIn profile URL or username), --email, --twitter, --facebook, --github or --person-id (the personId of a person-search result).",
       SECTIONS,
       "--personal-email and --work-email return only addresses validated as deliverable.",
       FRESHNESS,
     ].join(" "),
     checkParams: (params) => {
-      const given = PERSON_IDENTIFIERS.filter((name) => isGiven(params[name])).map((name) => `--${name}`);
+      const given = PERSON_IDENTIFIERS.filter((name) => isGiven(params[name])).map(flagOf);
       if (given.length === 1) return null;
-      const flags = PERSON_IDENTIFIERS.map((name) => `--${name}`).join(", ");
+      const flags = PERSON_IDENTIFIERS.map(flagOf).join(", ");
       return `Pass exactly one of ${flags}${given.length > 1 ? ` — got ${given.join(", ")}` : ""}.`;
     },
   },

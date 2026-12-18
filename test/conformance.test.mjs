@@ -19,7 +19,7 @@ const FEWEST_FLAGS = {
   "/v3/email/validate": ["--email", "jane@acme.com"],
 };
 
-const ONE_OF = { "/v3/person": ["profile", "email", "twitter", "facebook", "github"] };
+const ONE_OF = { "/v3/person": ["profile", "email", "twitter", "facebook", "github", "personId"] };
 
 function specParams(path) {
   const item = spec.paths[path];

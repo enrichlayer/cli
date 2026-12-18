@@ -31,6 +31,31 @@ export function queryParams(spec, path) {
     });
 }
 
+const BODY_TYPES = ["string", "integer"];
+
+/** The scalar properties of a JSON request body, which become flags like the query parameters. */
+export function bodyParams(spec, path) {
+  const schema = resolveRef(spec, spec.paths[path].post?.requestBody?.content?.["application/json"]?.schema ?? {});
+  return Object.entries(schema.properties ?? {})
+    .map(([name, property]) => [name, resolveRef(spec, property)])
+    .filter(([, property]) => BODY_TYPES.includes(property.type))
+    .map(([name, property]) => ({
+      name,
+      required: schema.required?.includes(name) === true,
+      type: property.type,
+      enum: property.enum,
+      minimum: property.minimum,
+      maximum: property.maximum,
+      default: property.default,
+      description: property.description,
+      inBody: true,
+    }));
+}
+
+export function requestParams(spec, path) {
+  return [...queryParams(spec, path), ...bodyParams(spec, path)];
+}
+
 const SEVERAL_IDENTIFIERS_SENTENCE = /\s*If several identifiers are given[^.]*(?:\.|$)\s*/g;
 
 function withDescription(param) {
@@ -41,7 +66,7 @@ function withDescription(param) {
 
 export function renderParams(spec) {
   const blocks = Object.keys(spec.paths).map((path) => {
-    const lines = queryParams(spec, path).map((param) => `    ${JSON.stringify(withDescription(param))},`);
+    const lines = requestParams(spec, path).map((param) => `    ${JSON.stringify(withDescription(param))},`);
     return `  ${JSON.stringify(path)}: [\n${lines.join("\n")}\n  ],`;
   });
   return [
@@ -56,6 +81,7 @@ export function renderParams(spec) {
     `  maximum?: number;`,
     `  default?: string | number;`,
     `  description?: string;`,
+    `  inBody?: boolean;`,
     `}`,
     ``,
     `export const v3Params = {`,

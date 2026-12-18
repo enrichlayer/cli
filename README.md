@@ -38,7 +38,7 @@ A key on the command line stays in the shell history and is visible in the list 
 
 | Command | Endpoint | Flags |
 |---|---|---|
-| `person` | `GET /v3/person` | exactly one of `--profile`, `--email`, `--twitter`, `--facebook`, `--github`; sections `--social-link`, `--phone-number`, `--personal-email`, `--work-email`, `--career-insight`, `--developer-profile`, `--activities`; `--max-age-seconds` |
+| `person` | `GET /v3/person` | exactly one of `--profile`, `--email`, `--twitter`, `--facebook`, `--github`, `--person-id`; sections `--social-link`, `--phone-number`, `--personal-email`, `--work-email`, `--career-insight`, `--developer-profile`, `--activities`; `--max-age-seconds` |
 | `company` | `GET /v3/company` | `--url` (required); sections `--funding`, `--exits`, `--acquisitions`, `--extra`, `--activities`; `--max-age-seconds` |
 | `company-posts` | `GET /v3/company/posts` | `--url` (required); `--page` (from 1), `--page-size` (1–100) |
 | `company-search` | `GET /v3/company/search` | `--q` (required) |
@@ -48,7 +48,7 @@ A key on the command line stays in the shell history and is visible in the list 
 
 Every flag is the API parameter in words joined by hyphens: `maxAgeSeconds` is `--max-age-seconds`, `full_name` is `--full-name`. A section flag takes no value: `--work-email` sends `workEmail=include`, and without it the API leaves the section out. `enrichlayer-v3 <command> --help` describes every flag.
 
-The commands and flags follow v3 API 0.5.0.
+The commands and flags follow v3 API 0.6.0.
 
 v3 API 0.4.0 added the archive of posts of a company page: `company-posts` pages through it, newest first with undated posts last. Each page is free and comes from Enrich Layer's store without a live lookup, so the command has no `--max-age-seconds`; exit code 4 means the store does not know the company page, and `company` may still find such a company. `company --activities` returns the first 10 posts of the archive.
 
