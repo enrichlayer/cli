@@ -94,6 +94,62 @@ enrichlayer-v3 person --profile williamhgates --format csv --fields fullName,hea
 - In CSV, a text value that starts with `=`, `+`, `-`, `@`, a tab or a carriage return is written with an apostrophe in front, so that a spreadsheet does not run it as a formula: `+1 425 555 0100` is written as `'+1 425 555 0100`.
 - Control characters in the answer, which could act on a terminal, are replaced with the replacement character (U+FFFD) in tables and CSV. Tables also turn line breaks into spaces.
 
+## Batch input
+
+`--input <file>` runs a command once for every line of a file; `--input -` reads the lines from stdin. It works with all seven commands. Every line is one JSON object, with the API parameter names as keys, as the flags are written without the hyphens (`profile`, `workEmail`, `maxAgeSeconds`, `full_name`). A section takes `"include"` or `true`.
+
+```jsonl
+{"profile": "williamhgates"}
+{"profile": "https://www.linkedin.com/in/satyanadella/", "workEmail": "include", "maxAgeSeconds": 86400}
+{"email": "jane@example.com"}
+```
+
+Flags given on the command are the defaults of every line, and a value in a line wins: `person --input input.jsonl --work-email` asks for the work email on every line. A command that requires a flag, such as `company --url`, takes the required parameter from the lines instead. Blank lines are skipped. `--format` and `--fields` do not apply; `--api-key` and `--dry-run` work as for a single call.
+
+All lines are checked before the first call: an unknown key, a value of the wrong kind, a missing required parameter or a line that is not a JSON object stops the run with exit code 2, names the lines, and nothing is sent or charged.
+
+```sh
+enrichlayer-v3 person --input input.jsonl --work-email > output.jsonl
+cat input.jsonl | enrichlayer-v3 person --input - --max-credits 100
+enrichlayer-v3 person --input input.jsonl --dry-run
+```
+
+### Output
+
+The calls run one at a time, in the order of the file. Stdout gets one JSON line per line that was tried, written as soon as its call is over, so nothing finished is lost when the run is stopped. `line` is the line number in the file.
+
+```
+{"line":1,"ok":true,"input":{"profile":"williamhgates"},"data":{...},"creditCost":1,"requestId":"..."}
+{"line":2,"ok":false,"input":{"profile":"nobody"},"error":{"message":"Not found: ...","exitCode":4},"creditCost":0,"requestId":"...","mayBeCharged":false}
+```
+
+A failed line has `mayBeCharged: true` when the call may have been charged: no answer arrived (timeout, broken connection, Ctrl-C), the API answered with a credit cost above 0, or it did not state the cost. It is `false` only when the API answered with a cost of 0, or the call never left the machine. A failed line is never repeated by the CLI. A line that was not tried because the run stopped is not printed.
+
+Progress and the summary go to stderr, for example `batch: 120 lines, 117 ok, 2 failed, 1 not tried; credits charged: 117; stopped: rate limit reached at line 119. Resume with --skip 119.`
+
+### When a batch stops
+
+| What happened | Exit code |
+|---|---|
+| every line was tried and succeeded | 0 |
+| the input is invalid or unreadable, or the flags do not fit | 2 |
+| the key, the sign-in or the account was refused, including not enough credits (the run stops at once) | 3 |
+| the rate limit was still answered after the retries (the run stops at once) | 5 |
+| some lines failed (404, 409, 5xx, no answer and so on; the run goes on), or `--max-credits` stopped it | 7 |
+| Ctrl-C (the call in flight is printed first) | 130 |
+
+`--max-credits <n>` stops before the next call once the credits charged so far reach `n`. The calls run one at a time, so the total can go over `n` by the cost of one call. The balance of the account is not read.
+
+### Resume
+
+`--skip <n>` skips the first `n` lines of the input (blank lines do not count). Use the number the summary gives, which is the number of lines already in the output, and append to the same file:
+
+```sh
+enrichlayer-v3 person --input input.jsonl --skip 2 >> output.jsonl
+```
+
+A line that is in the output is skipped, also a failed one, so a line that may have been charged is not sent again by mistake. To try a failed line again, give a `--skip` that is one lower or collect the failed lines in a new input file.
+
 ## Saving the key
 
 `auth save` reads the key from stdin and saves it in the key file, `auth status` shows which key is in use and where the key file is, and `auth remove` deletes the key file. None of them prints the key.
@@ -165,11 +221,12 @@ To remove the server, use the client itself, for example `claude mcp remove enri
 | 4 | not found (404) |
 | 5 | not now: no fresh enough copy (409), rate limit (429), the API or the sign-in server unavailable (5xx) or not reachable |
 | 6 | the answer did not arrive (timeout or a broken connection); the call may still be charged |
+| 7 | `--input` only: the batch ended with failed lines, or `--max-credits` stopped it |
 | 130 | stopped with Ctrl-C |
 
 ## Dry run
 
-`--dry-run` makes every check of a real call, the API key included, and prints the request as JSON instead of sending it, so nothing is charged. The key itself is not printed: the `Authorization` header shows where it came from. With a sign-in it checks the stored sign-in without renewing it and without asking the sign-in server, so a sign-in that was revoked still passes.
+`--dry-run` makes every check of a real call, the API key included, and prints the request as JSON instead of sending it, so nothing is charged. With `--input` it checks all lines and prints one such request per line. The key itself is not printed: the `Authorization` header shows where it came from. With a sign-in it checks the stored sign-in without renewing it and without asking the sign-in server, so a sign-in that was revoked still passes.
 
 ```sh
 enrichlayer-v3 person --profile williamhgates --dry-run
@@ -181,7 +238,7 @@ enrichlayer-v3 person --profile williamhgates --dry-run
 
 Ctrl-C stops waiting and exits with 130. The CLI stops waiting by itself after about 5 minutes and exits with 6. In both cases the call may still be charged: to get the copy that was saved in the meantime, run the same command without `--max-age-seconds` instead of repeating a live lookup.
 
-A call is retried only when the API answers 429 or 5xx, at most twice, and never after a timeout or a broken connection. With a sign-in, a 401 renews the sign-in and repeats the call once.
+A call is retried only when the API answers 429, or answers 5xx with a credit cost of exactly 0, at most twice, and never after a timeout or a broken connection. A 5xx that does not state the cost, or states one above 0, may already have been charged, so it is not repeated. This holds for single calls too; run such a call again yourself if you want it. With a sign-in, a 401 renews the sign-in and repeats the call once.
 
 ## Environment
 

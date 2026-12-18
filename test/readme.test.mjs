@@ -38,7 +38,7 @@ function shell(line, { cwd, env }) {
 }
 
 test("the README has the examples this test runs", () => {
-  assert.equal(examples(README).length, 16);
+  assert.equal(examples(README).length, 20);
 });
 
 test("every enrichlayer-v3 example in the README runs and exits with 0", async (t) => {
@@ -52,6 +52,7 @@ test("every enrichlayer-v3 example in the README runs and exits with 0", async (
   writeFileSync(join(bin, "enrichlayer-v3"), `#!/bin/sh\nexec "${process.execPath}" "${CLI_PATH}" "$@"\n`);
   chmodSync(join(bin, "enrichlayer-v3"), 0o755);
   writeFileSync(join(work, "key.txt"), "sk-readme-test\n");
+  writeFileSync(join(work, "input.jsonl"), '{"profile":"williamhgates"}\n{"profile":"satyanadella","workEmail":"include"}\n{"email":"jane@example.com"}\n');
   const env = { PATH: `${bin}:${process.env.PATH}`, HOME: home, ENRICHLAYER_API_KEY: "sk-readme-test", ENRICHLAYER_API_BASE_URL: api.url };
 
   for (const line of examples(README)) {

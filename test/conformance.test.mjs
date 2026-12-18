@@ -7,7 +7,7 @@ import { readSpec } from "../scripts/spec-files.mjs";
 
 const spec = await readSpec();
 const program = buildProgram({ run: async () => {}, auth: async () => {}, mcpInstall: () => {} });
-const COMMON_FLAGS = ["--format", "--fields", "--api-key", "--dry-run"];
+const COMMON_FLAGS = ["--format", "--fields", "--api-key", "--dry-run", "--input", "--max-credits", "--skip"];
 
 const FEWEST_FLAGS = {
   "/v3/person": ["--profile", "jane"],
@@ -72,7 +72,7 @@ test("there is one command for every path of the v3 spec, and no command for a p
   assert.deepEqual(Object.keys(FEWEST_FLAGS).sort(), paths);
 });
 
-test("every command has a flag for each spec parameter and no other, required as in the spec", () => {
+test("every command has a flag for each spec parameter and no other", () => {
   for (const path of Object.keys(spec.paths)) {
     const command = commandFor(path);
     const params = specParams(path);
@@ -86,11 +86,27 @@ test("every command has a flag for each spec parameter and no other, required as
     assert.equal(new Set(flags).size, flags.length, `${path}: flag names repeat`);
     for (const param of params) {
       const option = command.options.find((candidate) => candidate.long === `--${flagFor(param.name)}`);
-      assert.equal(option.mandatory, param.required === true, `${path} ${param.name}: required`);
       assert.equal(option.isBoolean(), isSection(param), `${path} ${param.name}: section switch`);
       if (param.schema.enum && !isSection(param)) assert.deepEqual(option.argChoices, param.schema.enum, `${path} ${param.name}: allowed values`);
     }
   }
+});
+
+test("a command without a parameter the spec requires is refused before any request, and the other flags are enough otherwise", async (t) => {
+  const { api, env } = await withApi(t);
+
+  for (const path of Object.keys(spec.paths)) {
+    for (const param of specParams(path).filter((candidate) => candidate.required === true)) {
+      const flag = `--${flagFor(param.name)}`;
+      const at = FEWEST_FLAGS[path].indexOf(flag);
+      const others = FEWEST_FLAGS[path].filter((_, index) => index !== at && index !== at + 1);
+
+      const result = await runCli([commandName(path), ...others], { env });
+
+      assert.deepEqual([result.code, result.stderr], [2, `error: required option '${flag} <value>' not specified\n`], `${path} ${param.name}`);
+    }
+  }
+  assert.equal(api.requests.length, 0);
 });
 
 test("whole numbers outside the spec bounds are refused before any request, and the bounds pass", async (t) => {

@@ -37,7 +37,7 @@ test("retries 429 and 5xx, then returns the answer", async (t) => {
     attempt === 1
       ? { status: 429, body: { code: 429, name: "Too Many Requests", description: "Rate limit exceeded" }, headers: { "Retry-After": "0" } }
       : attempt === 2
-        ? { status: 503, body: { code: 503, name: "Service Unavailable", description: "Billing service unavailable" } }
+        ? { status: 503, body: { code: 503, name: "Service Unavailable", description: "Billing service unavailable" }, headers: headers(0, "req-503") }
         : { body: PERSON, headers: headers(1, "req-3") },
   );
   t.after(api.close);
@@ -64,6 +64,17 @@ test("stops after two retries and reports the last error", async (t) => {
     return true;
   });
   assert.equal(api.requests.length, 3);
+});
+
+test("does not repeat a 5xx that was charged or does not say what it cost", async (t) => {
+  for (const reply of [headers(2, "req-6"), {}]) {
+    const api = await startApi(() => ({ status: 503, body: { code: 503, description: "Billing service unavailable" }, headers: reply }));
+    t.after(api.close);
+
+    await assert.rejects(testClient(api.url)({ path: "/v3/person", params: { profile: "jane" } }), (error) => error instanceof V3ApiError && error.status === 503);
+
+    assert.equal(api.requests.length, 1);
+  }
 });
 
 test("does not retry other errors", async (t) => {
