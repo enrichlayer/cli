@@ -113,7 +113,7 @@ enrichlayer-v3 person-search --body search.json --format table --fields personId
 
 ### What a call costs
 
-A search without `enrich` costs no credits. Each person it returns uses one of the free results of the plan, and when they run out the API answers 429 and the CLI exits with 5 and says when they reset; it does not repeat that call. The answer carries `freeResults` next to `creditCost`: `limit`, `remaining` and `resetSeconds`, from the headers of the API. `--page-size 0` returns only `totalCount`, the number of people who match, and uses none, so use it to count. Ask for few people: the default page is 10.
+A search without `enrich` costs no credits. Each person it returns uses one of the free results of the plan, and when they run out the API answers 429 and the CLI exits with 5 and says when they reset; it does not repeat that call. The answer carries `freeResults` next to `creditCost`: `limit`, `remaining` and `resetSeconds`, from the headers of the API. `--page-size 0` returns only `totalCount`, the number of people who match. Ask for few people: the default page is 10.
 
 `enrich` in the body returns full profiles in the results, with the same section flags as `person` (`socialLink`, `phoneNumber`, `personalEmail`, `workEmail`, `careerInsight`, `developerProfile`). Each enriched person is charged like a `person` call with the same flags, a page can have at most 25, and the balance must cover the whole page. The CLI does not ask before it sends such a body: look at it with `--dry-run` first.
 
@@ -175,7 +175,7 @@ Progress and the summary go to stderr, for example `batch: 120 lines, 117 ok, 2 
 | every line was tried and succeeded | 0 |
 | the input is invalid or unreadable, or the flags do not fit | 2 |
 | the key, the sign-in or the account was refused, including not enough credits (the run stops at once) | 3 |
-| the rate limit was still answered after the retries (the run stops at once) | 5 |
+| the rate limit was answered (the run stops at once; a wait of 30 seconds or less is repeated twice first) | 5 |
 | some lines failed (404, 409, 5xx, no answer and so on; the run goes on), or `--max-credits` stopped it | 7 |
 | Ctrl-C (the call in flight is printed first) | 130 |
 
@@ -280,7 +280,7 @@ echo '{"filters":{"location":{"countryCode":["GH"]}},"pageSize":5}' | enrichlaye
 
 Ctrl-C stops waiting and exits with 130. The CLI stops waiting by itself after about 5 minutes and exits with 6. In both cases the call may still be charged: to get the copy that was saved in the meantime, run the same command without `--max-age-seconds` instead of repeating a live lookup.
 
-A call is retried only when the API answers 429 without asking for more than 30 seconds of waiting, or answers 5xx with a credit cost of exactly 0, at most twice, and never after a timeout or a broken connection. A 5xx that does not state the cost, or states one above 0, may already have been charged, so it is not repeated. This holds for single calls too; run such a call again yourself if you want it. With a sign-in, a 401 renews the sign-in and repeats the call once.
+A call is retried only when the API answers 429 and says how long to wait, and the wait is 30 seconds or less, or answers 5xx with a credit cost of exactly 0, at most twice, and never after a timeout or a broken connection. A 5xx that does not state the cost, or states one above 0, may already have been charged, so it is not repeated. This holds for single calls too; run such a call again yourself if you want it. With a sign-in, a 401 renews the sign-in and repeats the call once.
 
 ## Environment
 

@@ -51,7 +51,7 @@ export const commandDefs: CommandDef[] = [
       "--body is a JSON file, or - for stdin, with the request: filters (required), exclude, pageSize, nextToken and enrich.",
       "--page-size and --next-token replace the same keys of the body, so the next page is the same command with --next-token.",
       "A search without enrich costs no credits; each person returned uses one of the plan's free results, and the answer shows how many are left in freeResults.",
-      "--page-size 0 only counts and uses none.",
+      "--page-size 0 returns only the count (totalCount).",
       "enrich in the body returns full profiles; every enriched person is charged like the person command, and a page can have at most 25.",
       "Pass the personId of a teaser to person --person-id for its profile.",
       "A change to filters, exclude or enrich between pages ends the search (exit code 2); run it again without --next-token.",

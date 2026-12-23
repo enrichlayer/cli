@@ -118,18 +118,56 @@ test("409 without the age asks to raise --max-age-seconds", async () => {
   });
 });
 
-test("429 after the retries asks to wait", async () => {
+test("a 429 without Retry-After says nothing was repeated and names no window", async () => {
   const failure = await failureFor({
     status: 429,
     body: { code: 429, name: "Too Many Requests", description: "Rate limit exceeded" },
-    headers: { ...headers(0, "req-429"), "Retry-After": "0" },
+    headers: headers(0, "req-429"),
   });
 
   assert.deepEqual(failure, {
     message:
-      "Rate limit reached for this account: Rate limit exceeded. The limit is counted per account, and new accounts have a very small limit until their first payment; wait a minute and run again. (credits charged: 0, request id: req-429)",
+      "Rate limit reached: Rate limit exceeded. The limit is counted per account and can be low. Nothing was repeated. Wait before the next call and do not run this one again straight away. (credits charged: 0, request id: req-429)",
     exitCode: 5,
   });
+});
+
+test("a 429 with a Retry-After of five minutes is the per-account limit and names the wait", async () => {
+  const failure = await failureFor({
+    status: 429,
+    body: { code: 429, name: "Too Many Requests", description: "Rate limit exceeded" },
+    headers: { ...headers(0, "req-429w"), "Retry-After": "287" },
+  });
+
+  assert.deepEqual(failure, {
+    message:
+      "Rate limit reached: Rate limit exceeded. The limit is counted per account and can be low. Wait 287 s before the next call; a call made sooner is refused too. (credits charged: 0, request id: req-429w)",
+    exitCode: 5,
+  });
+});
+
+test("used-up free results are told by the free-results headers, whatever the text says", async () => {
+  const failure = await failureFor({
+    status: 429,
+    body: { code: 429, name: "Too Many Requests", description: "Too many requests" },
+    headers: { ...headers(0, "req-fh"), "Retry-After": "3600", "X-EnrichLayer-Free-Results-Limit": "1000", "X-EnrichLayer-Free-Results-Remaining": "0", "X-EnrichLayer-Free-Results-Reset": "3600" },
+  });
+
+  assert.deepEqual(failure, {
+    message:
+      "Free search results used up: Too many requests. They reset in 3600 s (about 1 h); run the search again after that. (credits charged: 0, request id: req-fh)",
+    exitCode: 5,
+  });
+});
+
+test("a 429 whose free-results headers show results left is the per-account limit even if the text mentions free results", async () => {
+  const failure = await failureFor({
+    status: 429,
+    body: { code: 429, name: "Too Many Requests", description: "Free search results used up" },
+    headers: { ...headers(0, "req-fl"), "Retry-After": "40", "X-EnrichLayer-Free-Results-Limit": "1000", "X-EnrichLayer-Free-Results-Remaining": "5", "X-EnrichLayer-Free-Results-Reset": "3600" },
+  });
+
+  assert.match(failure.message, /^Rate limit reached: /);
 });
 
 test("5xx after the retries asks to try again later", async () => {
@@ -204,5 +242,19 @@ test("no key and a key with bad characters exit with the key code", async () => 
     message:
       "The API key from --api-key contains a space, a line break or another character an API key cannot have. Copy the key again from https://enrichlayer.com/dashboard.",
     exitCode: 3,
+  });
+});
+
+test("used-up free results without the free-results headers are told by the text of the answer", async () => {
+  const failure = await failureFor({
+    status: 429,
+    body: { code: 429, name: "Too Many Requests", description: "Free search results used up. They reset in 1209600 seconds." },
+    headers: { ...headers(0, "req-ft"), "Retry-After": "1209600" },
+  });
+
+  assert.deepEqual(failure, {
+    message:
+      "Free search results used up: Free search results used up. They reset in 1209600 seconds. They reset in 1209600 s (about 14 days); run the search again after that. (credits charged: 0, request id: req-ft)",
+    exitCode: 5,
   });
 });

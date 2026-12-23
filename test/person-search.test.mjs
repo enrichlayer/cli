@@ -177,7 +177,7 @@ test("a 429 for used-up free results is not repeated, says when they reset and e
   const { api, env } = await withApi(t, () => ({
     status: 429,
     body: { code: 429, name: "Too Many Requests", description: "Free search results used up. They reset in 1209600 seconds." },
-    headers: { ...headers(0, "req-free"), "Retry-After": "1209600", ...FREE },
+    headers: { ...headers(0, "req-free"), "Retry-After": "1209600", ...FREE, "X-EnrichLayer-Free-Results-Remaining": "0" },
   }));
 
   const result = await runCli(["person-search", "--body", bodyFile(t, BODY)], { env });
@@ -192,7 +192,7 @@ test("a 429 for used-up free results is not repeated, says when they reset and e
   );
 });
 
-test("a 429 for the per-minute limit is repeated twice and keeps the rate limit text", async (t) => {
+test("a 429 for the per-account limit with a short wait is repeated twice and keeps the rate limit text", async (t) => {
   const { api, env } = await withApi(t, () => ({
     status: 429,
     body: { code: 429, name: "Too Many Requests", description: "Rate limit exceeded" },
@@ -202,8 +202,27 @@ test("a 429 for the per-minute limit is repeated twice and keeps the rate limit 
   const result = await runCli(["person-search", "--body", bodyFile(t, BODY)], { env });
 
   assert.equal(result.code, 5);
-  assert.match(result.stderr, /^error: Rate limit reached for this account: Rate limit exceeded\./);
+  assert.match(result.stderr, /^error: Rate limit reached: Rate limit exceeded\./);
   assert.equal(api.requests.length, 3);
+});
+
+test("a 429 without Retry-After is not repeated and exits 5", async (t) => {
+  const { api, env } = await withApi(t, () => ({
+    status: 429,
+    body: { code: 429, name: "Too Many Requests", description: "Rate limit exceeded" },
+    headers: headers(0, "req-nowait"),
+  }));
+
+  const result = await runCli(["person-search", "--body", bodyFile(t, BODY)], { env });
+
+  assert.deepEqual(
+    [result.code, result.stderr, api.requests.length],
+    [
+      5,
+      "error: Rate limit reached: Rate limit exceeded. The limit is counted per account and can be low. Nothing was repeated. Wait before the next call and do not run this one again straight away. (credits charged: 0, request id: req-nowait)\n",
+      1,
+    ],
+  );
 });
 
 test("a 5xx that was charged is not repeated", async (t) => {

@@ -49,6 +49,7 @@ export class V3ApiError extends Error {
     readonly creditCost: number | null,
     readonly requestId: string | null,
     readonly retryAfterSeconds: number | null = null,
+    readonly freeResults?: FreeResults,
   ) {
     super(`Enrich Layer API error ${status}: ${body.description ?? body.name ?? "no details"}`);
     this.name = "V3ApiError";
@@ -165,10 +166,11 @@ export function createV3Client(options: ClientOptions): CallV3 {
         const creditCost = headerNumber(response.headers.get("x-enrichlayer-credit-cost"));
         const requestId = response.headers.get("x-request-id");
         // A 5xx may already have been charged: repeat it only when the API says it cost nothing.
-        // A 429 that asks for a long wait is a used-up allowance, not a busy moment: repeating it only waits.
+        // A 429 is repeated only when the API says how long to wait and the wait is short. Without a wait, or with a long one, the limit is a
+        // used-up allowance, not a busy moment: repeating the call only spends more of it.
         const retryAfter = retryAfterSeconds(response);
         const retryable =
-          (response.status === 429 && (retryAfter === null || retryAfter <= MAX_RETRY_AFTER_SECONDS)) || (response.status >= 500 && creditCost === 0);
+          (response.status === 429 && retryAfter !== null && retryAfter <= MAX_RETRY_AFTER_SECONDS) || (response.status >= 500 && creditCost === 0);
 
         if (retryable && attempt < options.retryDelaysMs.length) {
           await response.body?.cancel();
@@ -195,7 +197,7 @@ export function createV3Client(options: ClientOptions): CallV3 {
           if (abort.aborted) throw error;
           throw new V3InterruptedError(response.status, creditCost, requestId);
         }
-        if (!response.ok) throw new V3ApiError(path, response.status, errorBody(text), creditCost, requestId, retryAfter);
+        if (!response.ok) throw new V3ApiError(path, response.status, errorBody(text), creditCost, requestId, retryAfter, freeResultsOf(response));
         try {
           const freeResults = freeResultsOf(response);
           return { data: JSON.parse(text), creditCost, ...(freeResults && { freeResults }), requestId };
