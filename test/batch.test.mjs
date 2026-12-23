@@ -114,7 +114,7 @@ test("not enough credits stops the batch: the later lines are not sent, exit 3",
   assert.deepEqual(linesOf(result.stdout).map(({ line, ok, mayBeCharged }) => [line, ok, mayBeCharged]), [[1, true, undefined], [2, false, false]]);
   assert.equal(
     result.stderr,
-    "batch: 4 lines, 1 ok, 1 failed, 2 not tried; credits charged: 1; stopped: the key, sign-in or account was refused at line 2. Resume with --skip 2.\n",
+    "batch: 4 lines, 1 ok, 1 failed, 2 not tried; credits charged: 1; stopped: the key, sign-in or account was refused at line 2. Resume with --skip 1.\n",
   );
 });
 
@@ -131,7 +131,7 @@ test("a rate limit with a short wait that outlasts the retries stops the batch, 
   assert.equal(result.code, 5);
   assert.equal(api.requests.length, 3);
   assert.deepEqual(linesOf(result.stdout).map(({ line, mayBeCharged }) => [line, mayBeCharged]), [[1, false]]);
-  assert.equal(result.stderr, "batch: 2 lines, 0 ok, 1 failed, 1 not tried; credits charged: 0; stopped: rate limit reached at line 1. Resume with --skip 1.\n");
+  assert.equal(result.stderr, "batch: 2 lines, 0 ok, 1 failed, 1 not tried; credits charged: 0; stopped: rate limit reached at line 1. Resume with --skip 0.\n");
 });
 
 test("a rate limit without Retry-After stops the batch at once, with no repeat, exit 5, and the resume hint stays right", async (t) => {
@@ -145,7 +145,66 @@ test("a rate limit without Retry-After stops the batch at once, with no repeat, 
   assert.equal(result.code, 5);
   assert.equal(api.requests.length, 2);
   assert.deepEqual(linesOf(result.stdout).map(({ line, ok, mayBeCharged }) => [line, ok, mayBeCharged]), [[1, true, undefined], [2, false, false]]);
+  assert.equal(result.stderr, "batch: 3 lines, 1 ok, 1 failed, 1 not tried; credits charged: 1; stopped: rate limit reached at line 2. Resume with --skip 1.\n");
+});
+
+test("a rate limit on the last line still gives the resume hint, so that the refused line is run again", async (t) => {
+  const { env } = await withApi(t, (_request, n) =>
+    n < 3 ? { body: {}, headers: headers(1, `req-${n}`) } : { status: 429, body: { code: 429, description: "Rate limit exceeded" }, headers: headers(0, "req-429") },
+  );
+  const file = inputFile(t, jsonl({ profile: "a" }, { profile: "b" }, { profile: "c" }));
+
+  const result = await runCli(["person", "--input", file], { env });
+
+  assert.equal(result.code, 5);
+  assert.equal(result.stderr, "batch: 3 lines, 2 ok, 1 failed; credits charged: 2; stopped: rate limit reached at line 3. Resume with --skip 2.\n");
+});
+
+test("a refusal of the key on the last line gives the resume hint too", async (t) => {
+  const { env } = await withApi(t, (_request, n) =>
+    n < 2 ? { body: {}, headers: headers(1, `req-${n}`) } : { status: 403, body: { code: 403, description: "Insufficient credits" }, headers: headers(0, "req-403") },
+  );
+  const file = inputFile(t, jsonl({ profile: "a" }, { profile: "b" }));
+
+  const result = await runCli(["person", "--input", file], { env });
+
+  assert.equal(result.code, 3);
+  assert.equal(result.stderr, "batch: 2 lines, 1 ok, 1 failed; credits charged: 1; stopped: the key, sign-in or account was refused at line 2. Resume with --skip 1.\n");
+});
+
+test("a rate limit that does not state the cost may have been charged, so the hint goes past that line", async (t) => {
+  const { env } = await withApi(t, (_request, n) =>
+    n < 2 ? { body: {}, headers: headers(1, `req-${n}`) } : { status: 429, body: { code: 429, description: "Rate limit exceeded" } },
+  );
+  const file = inputFile(t, jsonl({ profile: "a" }, { profile: "b" }, { profile: "c" }));
+
+  const result = await runCli(["person", "--input", file], { env });
+
+  assert.equal(result.code, 5);
+  assert.deepEqual(linesOf(result.stdout).map(({ line, mayBeCharged }) => [line, mayBeCharged]), [[1, undefined], [2, true]]);
   assert.equal(result.stderr, "batch: 3 lines, 1 ok, 1 failed, 1 not tried; credits charged: 1; stopped: rate limit reached at line 2. Resume with --skip 2.\n");
+});
+
+test("a rate limit on the last line that does not state the cost gives no hint, as before", async (t) => {
+  const { env } = await withApi(t, (_request, n) => (n < 2 ? { body: {}, headers: headers(1, `req-${n}`) } : { status: 429, body: { description: "Rate limit exceeded" } }));
+  const file = inputFile(t, jsonl({ profile: "a" }, { profile: "b" }));
+
+  const result = await runCli(["person", "--input", file], { env });
+
+  assert.equal(result.stderr, "batch: 2 lines, 1 ok, 1 failed; credits charged: 1; stopped: rate limit reached at line 2.\n");
+});
+
+test("with --skip the hint counts the skipped lines and names the refused line", async (t) => {
+  const { api, env } = await withApi(t, (_request, n) =>
+    n < 2 ? { body: {}, headers: headers(1, `req-${n}`) } : { status: 429, body: { description: "Rate limit exceeded" }, headers: headers(0, "req-429") },
+  );
+  const file = inputFile(t, jsonl({ profile: "a" }, { profile: "b" }, { profile: "c" }, { profile: "d" }));
+
+  const result = await runCli(["person", "--input", file, "--skip", "1"], { env });
+
+  assert.equal(result.code, 5);
+  assert.deepEqual(api.requests.map((request) => request.query.profile), ["b", "c"]);
+  assert.equal(result.stderr, "batch: 4 lines, 1 skipped, 1 ok, 1 failed, 1 not tried; credits charged: 1; stopped: rate limit reached at line 3. Resume with --skip 2.\n");
 });
 
 test("a broken answer is marked as maybe charged, is sent once, and the next line is still sent", async (t) => {
@@ -185,6 +244,15 @@ test("--max-credits stops before the next call once the charged credits reach it
   assert.equal(result.code, 7);
   assert.equal(api.requests.length, 2);
   assert.equal(result.stderr, "batch: 4 lines, 2 ok, 0 failed, 2 not tried; credits charged: 4; stopped: --max-credits 3 reached. Resume with --skip 2.\n");
+});
+
+test("--max-credits with --skip names the number of lines that are done, the skipped ones included", async (t) => {
+  const { env } = await withApi(t, (_request, n) => ({ body: {}, headers: headers(2, `req-${n}`) }));
+  const file = inputFile(t, jsonl({ profile: "a" }, { profile: "b" }, { profile: "c" }, { profile: "d" }));
+
+  const result = await runCli(["person", "--input", file, "--skip", "1", "--max-credits", "2"], { env });
+
+  assert.equal(result.stderr, "batch: 4 lines, 1 skipped, 1 ok, 0 failed, 2 not tried; credits charged: 2; stopped: --max-credits 2 reached. Resume with --skip 2.\n");
 });
 
 test("--skip sends only the later lines and numbers them as in the file", async (t) => {

@@ -89,6 +89,8 @@ export interface BatchResult {
   notTried: number;
   credits: number;
   stopped?: string;
+  /** The run stopped on a refusal that surely charged nothing, so the line that was refused is to be run again. */
+  refusedUncharged?: boolean;
   exitCode: number;
 }
 
@@ -126,22 +128,16 @@ export async function runBatch({ def, lines, defaults, callV3, context, signal, 
       const failure = signal.aborted
         ? { message: "Stopped waiting. The call may still be charged.", exitCode: EXIT_CODES.stopped }
         : describeFailure(error, context);
-      write(
-        JSON.stringify({
-          line,
-          ok: false,
-          input,
-          error: failure,
-          ...sent,
-          mayBeCharged: signal.aborted || mayBeCharged(error),
-        }),
-      );
+      const isCharged = signal.aborted || mayBeCharged(error);
+      write(JSON.stringify({ line, ok: false, input, error: failure, ...sent, mayBeCharged: isCharged }));
       if (failure.exitCode === EXIT_CODES.key) {
+        result.refusedUncharged = !isCharged;
         result.stopped = `the key, sign-in or account was refused at line ${line}`;
         result.exitCode = EXIT_CODES.key;
         break;
       }
       if (error instanceof V3ApiError && error.status === 429) {
+        result.refusedUncharged = !isCharged;
         result.stopped = `rate limit reached at line ${line}`;
         result.exitCode = EXIT_CODES.notNow;
         break;
@@ -160,7 +156,9 @@ export function summarize(result: BatchResult, total: number, skipped: number): 
   if (skipped > 0) parts.push(`${skipped} skipped`);
   parts.push(`${result.ok} ok`, `${result.failed} failed`);
   if (result.notTried > 0) parts.push(`${result.notTried} not tried`);
-  const tried = total - result.notTried;
-  const resume = result.notTried > 0 ? ` Resume with --skip ${skipped + tried}.` : "";
+  const reached = total - result.notTried;
+  // A refusal that charged nothing leaves its line undone: the hint stops before it, so that line runs again.
+  const done = reached - (result.refusedUncharged ? 1 : 0);
+  const resume = result.notTried > 0 || result.refusedUncharged ? ` Resume with --skip ${done}.` : "";
   return `batch: ${parts.join(", ")}; credits charged: ${result.credits}${result.stopped ? `; stopped: ${result.stopped}.` : "."}${resume}`;
 }

@@ -166,7 +166,7 @@ The calls run one at a time, in the order of the file. Stdout gets one JSON line
 
 A failed line has `mayBeCharged: true` when the call may have been charged: no answer arrived (timeout, broken connection, Ctrl-C), the API answered with a credit cost above 0, or it did not state the cost. It is `false` only when the API answered with a cost of 0, or the call never left the machine. A failed line is never repeated by the CLI. A line that was not tried because the run stopped is not printed.
 
-Progress and the summary go to stderr, for example `batch: 120 lines, 117 ok, 2 failed, 1 not tried; credits charged: 117; stopped: rate limit reached at line 119. Resume with --skip 119.`
+Progress and the summary go to stderr, for example `batch: 120 lines, 117 ok, 2 failed, 1 not tried; credits charged: 117; stopped: rate limit reached at line 119. Resume with --skip 118.`
 
 ### When a batch stops
 
@@ -183,13 +183,15 @@ Progress and the summary go to stderr, for example `batch: 120 lines, 117 ok, 2 
 
 ### Resume
 
-`--skip <n>` skips the first `n` lines of the input (blank lines do not count). Use the number the summary gives, which is the number of lines already in the output, and append to the same file:
+`--skip <n>` skips the first `n` lines of the input (blank lines do not count). Use the number the summary gives, and append to the same file:
 
 ```sh
 enrichlayer-v3 person --input input.jsonl --skip 2 >> output.jsonl
 ```
 
-A line that is in the output is skipped, also a failed one, so a line that may have been charged is not sent again by mistake. To try a failed line again, give a `--skip` that is one lower or collect the failed lines in a new input file.
+The number is the count of lines that are done. When the run stopped on a refusal that charged nothing (the rate limit, or a refused key, sign-in or account, answered with a credit cost of 0), the refused line is not done, so the number is one lower and that line runs again. The summary then gives a number even when the refused line was the last one. The refused line is then in the output twice, first as a failed line and then with its result; tell them apart by `ok`, and use the later one.
+
+After Ctrl-C, after `--max-credits`, and after a refusal that may have been charged (the API did not state the cost, or stated one above 0), the number counts the line that was tried, so it is not sent again by mistake. A failed line that the run went past (404, 409, 5xx and so on) is also skipped. To try one again, give a `--skip` that is one lower, or collect the failed lines in a new input file.
 
 ## Saving the key
 
