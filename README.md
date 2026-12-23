@@ -1,6 +1,6 @@
 # Enrich Layer v3 CLI
 
-Command-line client for the Enrich Layer v3 API: person and company profiles, people search, company search and logos, work email search and email validation. It is a separate tool from the v2 CLI (`el`).
+Command-line client for the Enrich Layer v3 API: person and company profiles, people search, company search and logos, work email search, email validation and the credit balance. It is a separate tool from the v2 CLI (`el`).
 
 ## Install
 
@@ -46,10 +46,13 @@ A key on the command line stays in the shell history and is visible in the list 
 | `company-logo` | `GET /v3/company/logo` | `--q` (required) |
 | `email-prospect` | `GET /v3/email/prospect` | `--full-name`, or `--first-name` and/or `--last-name`, together with `--domain`; `--limit` (1–10) |
 | `email-validate` | `GET /v3/email/validate` | `--email` (required) |
+| `credit-balance` | `GET /v3/credit-balance` | none |
 
 Every flag is the API parameter in words joined by hyphens: `maxAgeSeconds` is `--max-age-seconds`, `full_name` is `--full-name`. A section flag takes no value: `--work-email` sends `workEmail=include`, and without it the API leaves the section out. `enrichlayer-v3 <command> --help` describes every flag.
 
-The commands and flags follow v3 API 0.6.0.
+The commands and flags follow v3 API 0.7.0.
+
+v3 API 0.7.0 added `credit-balance`, which prints the credits the account has left, from top-ups and from its subscription, in `creditBalance`. The call is free. The balance can lag behind the latest calls by a few seconds to a few minutes, because credits are deducted in batches.
 
 v3 API 0.6.0 added `person-search` and the `--person-id` flag of `person`; see [Person search](#person-search).
 
@@ -65,6 +68,7 @@ enrichlayer-v3 company-posts --url https://www.linkedin.com/company/microsoft --
 enrichlayer-v3 company-search --q microsoft
 enrichlayer-v3 email-prospect --full-name "Satya Nadella" --domain microsoft.com
 enrichlayer-v3 email-validate --email jane@example.com
+enrichlayer-v3 credit-balance
 ```
 
 ## Output
@@ -137,7 +141,7 @@ enrichlayer-v3 person --person-id "$PERSON_ID"
 
 ## Batch input
 
-`--input <file>` runs a command once for every line of a file; `--input -` reads the lines from stdin. It works with every command except `person-search`. Every line is one JSON object, with the API parameter names as keys, as the flags are written without the hyphens (`profile`, `workEmail`, `maxAgeSeconds`, `full_name`). A section takes `"include"` or `true`.
+`--input <file>` runs a command once for every line of a file; `--input -` reads the lines from stdin. It works with every command except `person-search` and `credit-balance`, which stop with exit code 2. Every line is one JSON object, with the API parameter names as keys, as the flags are written without the hyphens (`profile`, `workEmail`, `maxAgeSeconds`, `full_name`). A section takes `"include"` or `true`.
 
 ```jsonl
 {"profile": "williamhgates"}
@@ -179,7 +183,7 @@ Progress and the summary go to stderr, for example `batch: 120 lines, 117 ok, 2 
 | some lines failed (404, 409, 5xx, no answer and so on; the run goes on), or `--max-credits` stopped it | 7 |
 | Ctrl-C (the call in flight is printed first) | 130 |
 
-`--max-credits <n>` stops before the next call once the credits charged so far reach `n`. The calls run one at a time, so the total can go over `n` by the cost of one call. The balance of the account is not read.
+`--max-credits <n>` stops before the next call once the credits charged so far reach `n`. The calls run one at a time, so the total can go over `n` by the cost of one call. The balance of the account is not read; `credit-balance` shows it.
 
 ### Resume
 

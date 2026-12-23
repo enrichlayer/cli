@@ -19,6 +19,7 @@ const ANSWERS = {
   "/v3/company/logo": [{ companyName: "Acme", logoUrl: "https://example.com/acme.png" }],
   "/v3/email/prospect": { name: "Satya Nadella", emails: [{ email: "satya@example.com", validity: "valid" }] },
   "/v3/email/validate": { email: "jane@example.com", emailStatus: "valid" },
+  "/v3/credit-balance": { creditBalance: 1200 },
 };
 
 function examples(markdown) {
@@ -39,7 +40,7 @@ function shell(line, { cwd, env }) {
 }
 
 test("the README has the examples this test runs", () => {
-  assert.equal(examples(README).length, 27);
+  assert.equal(examples(README).length, 28);
 });
 
 test("every enrichlayer-v3 example in the README runs and exits with 0", async (t) => {

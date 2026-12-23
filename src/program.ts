@@ -51,6 +51,10 @@ export function commandName(path: string): string {
   return path.replace(/^\/v3\//, "").replaceAll("/", "-");
 }
 
+export function isBatchable(def: CommandDef): boolean {
+  return !def.body && v3Params[def.path].length > 0;
+}
+
 export function splitAssignments(args: string[]): string[] {
   return args.flatMap((arg) => {
     const at = arg.indexOf("=");
@@ -164,9 +168,9 @@ export function buildProgram({ run: onRun, auth: onAuth, mcpInstall: onMcpInstal
       .addOption(new Option("--fields <paths>", FIELDS_HELP).argParser(parseFields))
       .option("--api-key <key>", "API key; without it, ENRICHLAYER_API_KEY or the key file is used")
       .option("--dry-run", "Print the request instead of sending it; nothing is charged")
-      .addOption(new Option("--input <file>", INPUT_HELP).hideHelp(def.body === true))
-      .addOption(new Option("--max-credits <n>", "With --input: stop before the next call once this many credits have been charged. The last call can go over it.").argParser(wholeNumber(1)).hideHelp(def.body === true))
-      .addOption(new Option("--skip <n>", "With --input: skip the first n lines of the input, to resume after a stop. n is the number the summary of the stopped run gives.").argParser(wholeNumber(0)).hideHelp(def.body === true))
+      .addOption(new Option("--input <file>", INPUT_HELP).hideHelp(!isBatchable(def)))
+      .addOption(new Option("--max-credits <n>", "With --input: stop before the next call once this many credits have been charged. The last call can go over it.").argParser(wholeNumber(1)).hideHelp(!isBatchable(def)))
+      .addOption(new Option("--skip <n>", "With --input: skip the first n lines of the input, to resume after a stop. n is the number the summary of the stopped run gives.").argParser(wholeNumber(0)).hideHelp(!isBatchable(def)))
       .action(async (options: Record<string, unknown>) => {
         const given: Record<string, string | number> = {};
         for (const [attribute, param] of params) {
