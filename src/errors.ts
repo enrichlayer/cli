@@ -3,6 +3,7 @@ import { OAuthError, SignInUnavailableError } from "./auth/oauth.js";
 import { NotSignedInError } from "./auth/sign-in.js";
 import { V3ApiError, V3InterruptedError, V3NetworkError, V3TimeoutError } from "./client.js";
 
+const HOUR_SECONDS = 3_600;
 const DAY_SECONDS = 86_400;
 const SUPPORT_EMAIL = "support@enrichlayer.com";
 
@@ -40,6 +41,19 @@ function details(error: V3ApiError | V3InterruptedError): string {
   const parts = [`credits charged: ${error.creditCost ?? "unknown"}`];
   if (error.requestId) parts.push(`request id: ${error.requestId}`);
   return ` (${parts.join(", ")})`;
+}
+
+function resetIn(seconds: number): string {
+  if (seconds < DAY_SECONDS) return `about ${Math.ceil(seconds / HOUR_SECONDS)} h`;
+  const days = Math.round(seconds / DAY_SECONDS);
+  return `about ${days} ${days === 1 ? "day" : "days"}`;
+}
+
+// The free-results headers tell the used-up allowance from the per-account limit; the text of the answer does when the headers are missing.
+function isFreeResultsUsedUp(error: V3ApiError): boolean {
+  const remaining = error.freeResults?.remaining;
+  if (remaining !== undefined && remaining !== null) return remaining === 0;
+  return /free search results used up/i.test(error.body.description ?? "");
 }
 
 function apiFailure(error: V3ApiError, keySource: KeySource): Failure {
@@ -83,11 +97,20 @@ function apiFailure(error: V3ApiError, keySource: KeySource): Failure {
         : " Run again later, or raise --max-age-seconds to accept an older cached copy.";
     return { message: `No copy is fresh enough and a live lookup did not succeed: ${reason}.${cached}`, exitCode: EXIT_CODES.notNow };
   }
-  if (error.status === 429)
-    return {
-      message: `Rate limit reached for this account: ${reason}. The limit is counted per account, and new accounts have a very small limit until their first payment; wait a minute and run again.`,
-      exitCode: EXIT_CODES.notNow,
-    };
+  if (error.status === 410)
+    return { message: `The search ended: ${reason}. Run again without --next-token.`, exitCode: EXIT_CODES.usage };
+  if (error.status === 429 && isFreeResultsUsedUp(error)) {
+    const seconds = error.retryAfterSeconds ?? error.freeResults?.resetSeconds ?? null;
+    const reset = seconds === null ? "Run the search again later." : `They reset in ${seconds} s (${resetIn(seconds)}); run the search again after that.`;
+    return { message: `Free search results used up: ${reason}. ${reset}`, exitCode: EXIT_CODES.notNow };
+  }
+  if (error.status === 429) {
+    const wait =
+      error.retryAfterSeconds === null
+        ? "Nothing was repeated. Wait before the next call and do not run this one again straight away."
+        : `Wait ${error.retryAfterSeconds} s before the next call; a call made sooner is refused too.`;
+    return { message: `Rate limit reached: ${reason}. The limit is counted per account and can be low. ${wait}`, exitCode: EXIT_CODES.notNow };
+  }
   if (error.status >= 500)
     return {
       message: `Enrich Layer is unavailable right now (${error.status}): ${reason}. Try again in a few minutes.`,

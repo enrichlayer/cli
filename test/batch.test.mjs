@@ -118,7 +118,7 @@ test("not enough credits stops the batch: the later lines are not sent, exit 3",
   );
 });
 
-test("a rate limit that outlasts the retries stops the batch, exit 5", async (t) => {
+test("a rate limit with a short wait that outlasts the retries stops the batch, exit 5", async (t) => {
   const { api, env } = await withApi(t, () => ({
     status: 429,
     body: { code: 429, description: "Rate limit exceeded" },
@@ -132,6 +132,20 @@ test("a rate limit that outlasts the retries stops the batch, exit 5", async (t)
   assert.equal(api.requests.length, 3);
   assert.deepEqual(linesOf(result.stdout).map(({ line, mayBeCharged }) => [line, mayBeCharged]), [[1, false]]);
   assert.equal(result.stderr, "batch: 2 lines, 0 ok, 1 failed, 1 not tried; credits charged: 0; stopped: rate limit reached at line 1. Resume with --skip 1.\n");
+});
+
+test("a rate limit without Retry-After stops the batch at once, with no repeat, exit 5, and the resume hint stays right", async (t) => {
+  const { api, env } = await withApi(t, (_request, n) =>
+    n === 1 ? { body: {}, headers: headers(1, "req-1") } : { status: 429, body: { code: 429, description: "Rate limit exceeded" }, headers: headers(0, "req-429") },
+  );
+  const file = inputFile(t, jsonl({ profile: "a" }, { profile: "b" }, { profile: "c" }));
+
+  const result = await runCli(["person", "--input", file], { env });
+
+  assert.equal(result.code, 5);
+  assert.equal(api.requests.length, 2);
+  assert.deepEqual(linesOf(result.stdout).map(({ line, ok, mayBeCharged }) => [line, ok, mayBeCharged]), [[1, true, undefined], [2, false, false]]);
+  assert.equal(result.stderr, "batch: 3 lines, 1 ok, 1 failed, 1 not tried; credits charged: 1; stopped: rate limit reached at line 2. Resume with --skip 2.\n");
 });
 
 test("a broken answer is marked as maybe charged, is sent once, and the next line is still sent", async (t) => {
@@ -204,8 +218,8 @@ test("a wrong input is refused with the line numbers before any request, exit 2"
       'error: line 4: "bogus" is not a parameter of /v3/person.',
       'error: line 5: "maxAgeSeconds": Expected a whole number of 0 or more.',
       'error: line 6: "workEmail": Expected "include" or true.',
-      "error: line 7: Pass exactly one of --profile, --email, --twitter, --facebook, --github.",
-      "error: line 8: Pass exactly one of --profile, --email, --twitter, --facebook, --github — got --profile, --email.",
+      "error: line 7: Pass exactly one of --profile, --email, --twitter, --facebook, --github, --person-id.",
+      "error: line 8: Pass exactly one of --profile, --email, --twitter, --facebook, --github, --person-id — got --profile, --email.",
       "error: The input is not valid; nothing was looked up or charged.",
       "",
     ].join("\n"),

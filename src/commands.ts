@@ -4,11 +4,16 @@ export interface CommandDef {
   path: V3Path;
   description: string;
   rows?: string;
+  body?: true;
   renamedParams?: Record<string, string>;
   checkParams?: (params: Record<string, unknown>) => string | null;
 }
 
-const PERSON_IDENTIFIERS = ["profile", "email", "twitter", "facebook", "github"];
+const PERSON_IDENTIFIERS = ["profile", "email", "twitter", "facebook", "github", "personId"];
+
+function flagOf(name: string): string {
+  return `--${name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
+}
 
 function isGiven(value: unknown): boolean {
   return typeof value === "string" ? value.trim() !== "" : value !== undefined;
@@ -25,17 +30,33 @@ export const commandDefs: CommandDef[] = [
   {
     path: "/v3/person",
     description: [
-      "Look up one person by exactly one identifier: --profile (LinkedIn profile URL or username), --email, --twitter, --facebook or --github.",
+      "Look up one person by exactly one identifier: --profile (LinkedIn profile URL or username), --email, --twitter, --facebook, --github or --person-id (the personId of a person-search result).",
       SECTIONS,
       "--personal-email and --work-email return only addresses validated as deliverable.",
       FRESHNESS,
     ].join(" "),
     checkParams: (params) => {
-      const given = PERSON_IDENTIFIERS.filter((name) => isGiven(params[name])).map((name) => `--${name}`);
+      const given = PERSON_IDENTIFIERS.filter((name) => isGiven(params[name])).map(flagOf);
       if (given.length === 1) return null;
-      const flags = PERSON_IDENTIFIERS.map((name) => `--${name}`).join(", ");
+      const flags = PERSON_IDENTIFIERS.map(flagOf).join(", ");
       return `Pass exactly one of ${flags}${given.length > 1 ? ` — got ${given.join(", ")}` : ""}.`;
     },
+  },
+  {
+    path: "/v3/person/search",
+    rows: "results",
+    body: true,
+    description: [
+      "Search people by filters and get a page of teasers: personId, first name, masked last name, location and current roles.",
+      "--body is a JSON file, or - for stdin, with the request: filters (required), exclude, pageSize, nextToken and enrich.",
+      "--page-size and --next-token replace the same keys of the body, so the next page is the same command with --next-token.",
+      "A search without enrich costs no credits; each person returned uses one of the plan's free results, and the answer shows how many are left in freeResults.",
+      "--page-size 0 returns only the count (totalCount).",
+      "enrich in the body returns full profiles; every enriched person is charged like the person command, and a page can have at most 25.",
+      "Pass the personId of a teaser to person --person-id for its profile.",
+      "A change to filters, exclude or enrich between pages ends the search (exit code 2); run it again without --next-token.",
+      "This API is in beta and may change.",
+    ].join(" "),
   },
   {
     path: "/v3/company",

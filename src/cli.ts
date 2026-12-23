@@ -11,7 +11,7 @@ import { cutOffAdvice, describeFailure, EXIT_CODES } from "./errors.js";
 import { v3Params } from "./generated/v3-params.js";
 import { applyInstall, describePlan, MCP_CLIENTS, planInstall } from "./mcp-install.js";
 import { render } from "./output.js";
-import { type AuthAction, type AuthOptions, buildProgram, type CommandRun, type McpInstallRun, renamedFlagsProblem, splitAssignments } from "./program.js";
+import { type AuthAction, type AuthOptions, buildProgram, type CommandRun, commandName, type McpInstallRun, renamedFlagsProblem, splitAssignments } from "./program.js";
 import { login, logout, type SignInDeps, signInStatus } from "./sign-in-commands.js";
 
 const FIELDS_FORMATS = ["table", "csv"];
@@ -46,31 +46,62 @@ function startIndicator(started: number): () => void {
   };
 }
 
-function dryRunRequest(url: string, credentials: Credentials) {
+function dryRunRequest(url: string, credentials: Credentials, body?: unknown) {
   return {
-    method: "GET",
+    method: body === undefined ? "GET" : "POST",
     url,
-    headers: { Authorization: `Bearer <${credentials.source}>`, Accept: "application/json", "User-Agent": USER_AGENT },
+    headers: {
+      Authorization: `Bearer <${credentials.source}>`,
+      Accept: "application/json",
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      "User-Agent": USER_AGENT,
+    },
+    ...(body === undefined ? {} : { body }),
   };
 }
 
-async function readInput(input: string): Promise<string | null> {
-  if (input === "-") {
+async function readSource(source: string, stdinAdvice: string): Promise<string | null> {
+  if (source === "-") {
     if (!process.stdin.isTTY) return readStdin();
-    fail("--input - reads the lines from stdin, not from the keyboard. Pipe them in, for example: cat input.jsonl | enrichlayer-v3 person --input -", EXIT_CODES.usage);
+    fail(stdinAdvice, EXIT_CODES.usage);
     return null;
   }
   try {
-    return readFileSync(input, "utf8");
+    return readFileSync(source, "utf8");
   } catch (error) {
-    fail(`Could not read ${input} (${errorCode(error)}).`, EXIT_CODES.usage);
+    fail(`Could not read ${source} (${errorCode(error)}).`, EXIT_CODES.usage);
     return null;
   }
+}
+
+const readInput = (input: string) =>
+  readSource(input, "--input - reads the lines from stdin, not from the keyboard. Pipe them in, for example: cat input.jsonl | enrichlayer-v3 person --input -");
+
+const readBody = (body: string) =>
+  readSource(body, "--body - reads the request from stdin, not from the keyboard. Pipe it in, for example: cat search.json | enrichlayer-v3 person-search --body -");
+
+/** The request of a command with a JSON body: the file, with the flags in place of the same keys. */
+function parseBody(text: string, flags: Record<string, string | number>): { request: Record<string, unknown> } | { problem: string } {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch (error) {
+    return { problem: `The body is not valid JSON: ${(error as Error).message}.` };
+  }
+  const isObject = (value: unknown) => typeof value === "object" && value !== null && !Array.isArray(value);
+  if (!isObject(parsed)) return { problem: "The body must be a JSON object." };
+  if (!isObject((parsed as Record<string, unknown>).filters)) return { problem: 'The body needs "filters": an object with at least one field.' };
+  return { request: { ...(parsed as Record<string, unknown>), ...flags } };
 }
 
 async function run(command: CommandRun): Promise<void> {
   const { def, params, apiKey, dryRun, fields, input, maxCredits, skip } = command;
   const format = command.format ?? "json";
+  if (def.body) {
+    const refused = input !== undefined ? "--input" : maxCredits !== undefined ? "--max-credits" : skip !== undefined ? "--skip" : null;
+    if (refused) return fail(`${refused} is not available for ${commandName(def.path)}; page with --next-token.`, EXIT_CODES.usage);
+    if (command.body === undefined) return fail("required option '--body <file>' not specified", EXIT_CODES.usage);
+  }
   if (input === undefined && (maxCredits !== undefined || skip !== undefined)) return fail("--max-credits and --skip work only with --input.", EXIT_CODES.usage);
   if (input !== undefined && (command.format !== undefined || fields))
     return fail("--input prints one JSON line per input line; --format and --fields do not apply.", EXIT_CODES.usage);
@@ -78,6 +109,15 @@ async function run(command: CommandRun): Promise<void> {
   if (problem) return fail(problem, EXIT_CODES.usage);
   if (fields && !FIELDS_FORMATS.includes(format))
     return fail("--fields works with --format table or csv; json, yaml and jsonl print the whole answer.", EXIT_CODES.usage);
+
+  let request: Record<string, unknown> | undefined;
+  if (def.body && command.body !== undefined) {
+    const text = await readBody(command.body);
+    if (text === null) return;
+    const parsed = parseBody(text, params);
+    if ("problem" in parsed) return fail(`${parsed.problem} Nothing was sent or charged.`, EXIT_CODES.usage);
+    request = parsed.request;
+  }
 
   let batch: ReturnType<typeof parseInput> | undefined;
   if (input !== undefined) {
@@ -116,6 +156,7 @@ async function run(command: CommandRun): Promise<void> {
       const failure = describeFailure(error, context);
       return fail(failure.message, failure.exitCode);
     }
+    if (request) return printJson({ dryRun: true, ...dryRunRequest(requestUrl(baseUrl, def.path, {}), credentials, request) });
     if (!batch) return printJson({ dryRun: true, ...dryRunRequest(requestUrl(baseUrl, def.path, params), credentials) });
     for (const { line, input: given } of batch.lines.slice(skip ?? 0))
       process.stdout.write(`${JSON.stringify({ line, dryRun: true, input: given, ...dryRunRequest(requestUrl(baseUrl, def.path, { ...params, ...given }), credentials) })}\n`);
@@ -148,7 +189,7 @@ async function run(command: CommandRun): Promise<void> {
   const started = performance.now();
   const stopIndicator = startIndicator(started);
   try {
-    const result = await callV3({ path: def.path, params, signal: controller.signal });
+    const result = await callV3({ path: def.path, params: request ? {} : params, body: request, signal: controller.signal });
     stopIndicator();
     const rendered = render({ result, format, fields, rowsPath: def.rows, isTerminal: process.stdout.isTTY === true });
     process.stdout.write(rendered.stdout);
