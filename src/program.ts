@@ -212,7 +212,7 @@ export function buildProgram({ run: onRun, auth: onAuth, mcpInstall: onMcpInstal
     )
     .addArgument(new Argument("[client]", "The client to add the server to.").choices(MCP_CLIENTS))
     .option("--dry-run", "Print what would be run or written; nothing is run and nothing is written")
-    .option("--force", "For Cursor: replace an enrichlayer-v3 entry that differs")
+    .option("--force", "For Cursor: replace an enrichlayer entry that differs")
     .action((client: McpClient | undefined, options: { dryRun?: boolean; force?: boolean }) =>
       onMcpInstall({ client, dryRun: options.dryRun === true, force: options.force === true }),
     );
