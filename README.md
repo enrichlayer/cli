@@ -225,12 +225,12 @@ The sign-in is kept in `session.json` in the same folder as the key file, with m
 
 ## MCP server
 
-`enrichlayer-v3 mcp install <client>` adds the hosted Enrich Layer v3 MCP server, `https://mcp.enrichlayer.com/mcp`, to an MCP client under the name `enrichlayer-v3`. The client then signs in through the browser, so the command reads no API key and writes none. A server added earlier with the address `https://mcp.enrichlayer.com/v3/mcp` keeps working and does not need to be added again.
+`enrichlayer-v3 mcp install <client>` adds the hosted Enrich Layer v3 MCP server, `https://mcp.enrichlayer.com/mcp`, to an MCP client under the name `enrichlayer`. The client then signs in through the browser, so the command reads no API key and writes none. A server added earlier as `enrichlayer-v3` with the address `https://mcp.enrichlayer.com/v3/mcp` keeps working and does not need to be added again. If you do add it again, remove the `enrichlayer-v3` entry, or the client has the same server twice.
 
 | Client | What the command does |
 |---|---|
-| `claude-code` | runs `claude mcp add --scope user --transport http enrichlayer-v3 https://mcp.enrichlayer.com/mcp` |
-| `codex` | runs `codex mcp add enrichlayer-v3 --url https://mcp.enrichlayer.com/mcp` |
+| `claude-code` | runs `claude mcp add --scope user --transport http enrichlayer https://mcp.enrichlayer.com/mcp` |
+| `codex` | runs `codex mcp add enrichlayer --url https://mcp.enrichlayer.com/mcp` |
 | `vscode` | runs `code --add-mcp` with the server as JSON; VS Code adds it to the user profile |
 | `cursor` | adds the entry to `mcpServers` in `~/.cursor/mcp.json` |
 
@@ -242,16 +242,16 @@ enrichlayer-v3 mcp install claude-code --dry-run
 
 For Claude Code, Codex and VS Code the client's own command must be installed; what that command prints is shown as it is. When the command is missing or the client refuses, the CLI exits with 1 and prints the command to run by hand. On macOS, put VS Code's `code` command on the PATH with the Command Palette item "Shell Command: Install 'code' command in PATH".
 
-The local server from the MCP server's README has the same name, `enrichlayer-v3`, and each client keeps one of the two. If you set up the local server before:
+The local server from the MCP server's README has the same name, `enrichlayer`, and each client keeps one of the two. If you set up the local server before:
 
-- **Claude Code** adds the hosted server to your user settings, but in a folder where you added the local server, the local one is still used. Remove it there with `claude mcp remove enrichlayer-v3 --scope local`. If the local server is in your user settings, Claude Code refuses to add the hosted one: remove it with `claude mcp remove enrichlayer-v3 --scope user` and run the command again.
-- **Codex** replaces an `enrichlayer-v3` entry in `~/.codex/config.toml` without asking, the local server included.
-- **VS Code** replaces an `enrichlayer-v3` entry in your user profile without asking, the local server included. One in a workspace's `.vscode/mcp.json` stays: delete it there.
+- **Claude Code** adds the hosted server to your user settings, but in a folder where you added the local server, the local one is still used. Remove it there with `claude mcp remove enrichlayer --scope local`. If the local server is in your user settings, Claude Code refuses to add the hosted one: remove it with `claude mcp remove enrichlayer --scope user` and run the command again.
+- **Codex** replaces an `enrichlayer` entry in `~/.codex/config.toml` without asking, the local server included.
+- **VS Code** replaces an `enrichlayer` entry in your user profile without asking, the local server included. One in a workspace's `.vscode/mcp.json` stays: delete it there.
 - **Cursor**: `--force` replaces the local server's entry in `~/.cursor/mcp.json`. One in a project's `.cursor/mcp.json` stays: delete it there.
 
-Cursor's file is changed only when that is safe: the other servers and settings, the indent and the file mode stay as they were, and the file is replaced in one step. The CLI exits with 1 and leaves the file as it is when the folder `~/.cursor` does not exist, when the file is not plain JSON (comments included), or when it already has a different `enrichlayer-v3` entry; `--force` replaces that entry. A second run finds the entry and writes nothing.
+Cursor's file is changed only when that is safe: the other servers and settings, the indent and the file mode stay as they were, and the file is replaced in one step. The CLI exits with 1 and leaves the file as it is when the folder `~/.cursor` does not exist, when the file is not plain JSON (comments included), or when it already has a different `enrichlayer` entry; `--force` replaces that entry. A second run finds the entry and writes nothing.
 
-To remove the server, use the client itself, for example `claude mcp remove enrichlayer-v3`; for Cursor, delete the entry from `~/.cursor/mcp.json`. The local server with an API key and other clients are described in the [MCP server's README](https://github.com/enrichlayer/mcp#install).
+To remove the server, use the client itself, for example `claude mcp remove enrichlayer`; for Cursor, delete the entry from `~/.cursor/mcp.json`. The local server with an API key and other clients are described in the [MCP server's README](https://github.com/enrichlayer/mcp#install).
 
 ## Exit codes
 

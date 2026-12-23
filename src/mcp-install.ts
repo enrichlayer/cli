@@ -3,9 +3,10 @@ import { accessSync, chmodSync, constants, lstatSync, readFileSync, realpathSync
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
-export const MCP_SERVER_NAME = "enrichlayer-v3";
+export const MCP_SERVER_NAME = "enrichlayer";
 export const MCP_SERVER_URL = "https://mcp.enrichlayer.com/mcp";
-// The address earlier versions installed. It keeps working, so an entry with it is left as it is.
+// The name and the address earlier versions installed. Both keep working, so a hosted entry with them is left as it is.
+const EARLIER_MCP_SERVER_NAME = "enrichlayer-v3";
 const EARLIER_MCP_SERVER_URL = "https://mcp.enrichlayer.com/v3/mcp";
 export const MCP_CLIENTS = ["claude-code", "codex", "vscode", "cursor"] as const;
 export type McpClient = (typeof MCP_CLIENTS)[number];
@@ -29,6 +30,7 @@ const CLIENT_COMMANDS: Record<Exclude<McpClient, "cursor">, ClientCommand> = {
     args: ["mcp", "add", "--scope", "user", "--transport", "http", MCP_SERVER_NAME, MCP_SERVER_URL],
     next: [
       `To sign in, run /mcp in Claude Code or claude mcp login ${MCP_SERVER_NAME}.`,
+      `If you added this server before under the name ${EARLIER_MCP_SERVER_NAME}, remove that entry: claude mcp remove ${EARLIER_MCP_SERVER_NAME} --scope user.`,
       `In a folder where you added the local ${MCP_SERVER_NAME} server, Claude Code keeps using it: run claude mcp remove ${MCP_SERVER_NAME} --scope local in that folder.`,
     ],
     refused: `If your user settings already have the local ${MCP_SERVER_NAME} server, remove it with claude mcp remove ${MCP_SERVER_NAME} --scope user and run this again.`,
@@ -39,6 +41,7 @@ const CLIENT_COMMANDS: Record<Exclude<McpClient, "cursor">, ClientCommand> = {
     args: ["mcp", "add", MCP_SERVER_NAME, "--url", MCP_SERVER_URL],
     next: [
       `To sign in, run codex mcp login ${MCP_SERVER_NAME}. Codex stops a tool call after 60 seconds by default; for live lookups set tool_timeout_sec = 310 under [mcp_servers.${MCP_SERVER_NAME}] in ~/.codex/config.toml.`,
+      `If you added this server before under the name ${EARLIER_MCP_SERVER_NAME}, remove that entry: codex mcp remove ${EARLIER_MCP_SERVER_NAME}.`,
       `Codex replaces an ${MCP_SERVER_NAME} entry that was already in ~/.codex/config.toml, such as the local server.`,
     ],
     refused: "If Codex does not know mcp add, update Codex: older versions do not have it.",
@@ -49,6 +52,7 @@ const CLIENT_COMMANDS: Record<Exclude<McpClient, "cursor">, ClientCommand> = {
     args: ["--add-mcp", JSON.stringify({ name: MCP_SERVER_NAME, type: "http", url: MCP_SERVER_URL })],
     next: [
       "VS Code opens the Enrich Layer sign-in page when the server first starts.",
+      `If you added this server before under the name ${EARLIER_MCP_SERVER_NAME}, delete that entry from the mcp.json of your user profile.`,
       `VS Code replaces an ${MCP_SERVER_NAME} entry that was already in your user profile, such as the local server; one in a workspace's .vscode/mcp.json stays, so delete it there.`,
     ],
     install: `Install VS Code or, if it is installed, add code to PATH (on macOS, run "Shell Command: Install 'code' command in PATH" from the Command Palette)`,
@@ -58,7 +62,7 @@ const CLIENT_COMMANDS: Record<Exclude<McpClient, "cursor">, ClientCommand> = {
 export type InstallPlan =
   | { action: "run"; title: string; program: string; args: string[]; command: string; next: string[]; install: string; refused?: string }
   | { action: "write"; file: string; target: string; replaces: boolean; text: string; mode: number }
-  | { action: "none"; file: string }
+  | { action: "none"; file: string; name: string }
   | { action: "refuse"; message: string };
 
 function quote(arg: string): string {
@@ -126,7 +130,8 @@ function planCursor({ home, force }: { home: string; force: boolean }): InstallP
   if (!isPlainObject(servers)) return { action: "refuse", message: `mcpServers in ${file} is not a JSON object. ${byHand}` };
 
   const replaces = Object.hasOwn(servers, MCP_SERVER_NAME);
-  if (isCursorEntry(servers[MCP_SERVER_NAME])) return { action: "none", file };
+  const installed = [MCP_SERVER_NAME, EARLIER_MCP_SERVER_NAME].find((name) => Object.hasOwn(servers, name) && isCursorEntry(servers[name]));
+  if (installed) return { action: "none", file, name: installed };
   if (replaces && !force)
     return { action: "refuse", message: `${file} already has a different ${MCP_SERVER_NAME} entry, such as the local server. Run again with --force to replace it with ${CURSOR_ENTRY_TEXT}` };
 
@@ -171,7 +176,7 @@ function writeInOneStep({ target, text, mode }: { target: string; text: string; 
 
 export function applyInstall(plan: InstallPlan): InstallOutcome {
   if (plan.action === "refuse") return { lines: [], error: plan.message };
-  if (plan.action === "none") return { lines: [`${MCP_SERVER_NAME} is already in ${plan.file}.`] };
+  if (plan.action === "none") return { lines: [`${plan.name} is already in ${plan.file}.`] };
   if (plan.action === "write") {
     writeInOneStep(plan);
     return {

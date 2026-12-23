@@ -6,8 +6,8 @@ import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync,
 import { join } from "node:path";
 
 const URL = "https://mcp.enrichlayer.com/mcp";
-const ENTRY = '"enrichlayer-v3": {"url":"https://mcp.enrichlayer.com/mcp"}';
-const VSCODE_JSON = '{"name":"enrichlayer-v3","type":"http","url":"https://mcp.enrichlayer.com/mcp"}';
+const ENTRY = '"enrichlayer": {"url":"https://mcp.enrichlayer.com/mcp"}';
+const VSCODE_JSON = '{"name":"enrichlayer","type":"http","url":"https://mcp.enrichlayer.com/mcp"}';
 const modeOf = (path) => statSync(path).mode & 0o777;
 
 function fakeClients(t, programs, { exitCode = 0 } = {}) {
@@ -37,20 +37,20 @@ test("each client with its own command is asked to add the hosted server", async
     {
       client: "claude-code",
       program: "claude",
-      args: ["mcp", "add", "--scope", "user", "--transport", "http", "enrichlayer-v3", URL],
-      lines: `Added enrichlayer-v3 (${URL}) to Claude Code.\nTo sign in, run /mcp in Claude Code or claude mcp login enrichlayer-v3.\nIn a folder where you added the local enrichlayer-v3 server, Claude Code keeps using it: run claude mcp remove enrichlayer-v3 --scope local in that folder.\n`,
+      args: ["mcp", "add", "--scope", "user", "--transport", "http", "enrichlayer", URL],
+      lines: `Added enrichlayer (${URL}) to Claude Code.\nTo sign in, run /mcp in Claude Code or claude mcp login enrichlayer.\nIf you added this server before under the name enrichlayer-v3, remove that entry: claude mcp remove enrichlayer-v3 --scope user.\nIn a folder where you added the local enrichlayer server, Claude Code keeps using it: run claude mcp remove enrichlayer --scope local in that folder.\n`,
     },
     {
       client: "codex",
       program: "codex",
-      args: ["mcp", "add", "enrichlayer-v3", "--url", URL],
-      lines: `Added enrichlayer-v3 (${URL}) to Codex.\nTo sign in, run codex mcp login enrichlayer-v3. Codex stops a tool call after 60 seconds by default; for live lookups set tool_timeout_sec = 310 under [mcp_servers.enrichlayer-v3] in ~/.codex/config.toml.\nCodex replaces an enrichlayer-v3 entry that was already in ~/.codex/config.toml, such as the local server.\n`,
+      args: ["mcp", "add", "enrichlayer", "--url", URL],
+      lines: `Added enrichlayer (${URL}) to Codex.\nTo sign in, run codex mcp login enrichlayer. Codex stops a tool call after 60 seconds by default; for live lookups set tool_timeout_sec = 310 under [mcp_servers.enrichlayer] in ~/.codex/config.toml.\nIf you added this server before under the name enrichlayer-v3, remove that entry: codex mcp remove enrichlayer-v3.\nCodex replaces an enrichlayer entry that was already in ~/.codex/config.toml, such as the local server.\n`,
     },
     {
       client: "vscode",
       program: "code",
       args: ["--add-mcp", VSCODE_JSON],
-      lines: `Added enrichlayer-v3 (${URL}) to VS Code.\nVS Code opens the Enrich Layer sign-in page when the server first starts.\nVS Code replaces an enrichlayer-v3 entry that was already in your user profile, such as the local server; one in a workspace's .vscode/mcp.json stays, so delete it there.\n`,
+      lines: `Added enrichlayer (${URL}) to VS Code.\nVS Code opens the Enrich Layer sign-in page when the server first starts.\nIf you added this server before under the name enrichlayer-v3, delete that entry from the mcp.json of your user profile.\nVS Code replaces an enrichlayer entry that was already in your user profile, such as the local server; one in a workspace's .vscode/mcp.json stays, so delete it there.\n`,
     },
   ];
 
@@ -86,13 +86,13 @@ test("a client that refuses to add the server ends the command with 1 and says w
       client: "claude-code",
       program: "claude",
       exitCode: 3,
-      stderr: `error: Claude Code did not add the server: claude exited with 3. If your user settings already have the local enrichlayer-v3 server, remove it with claude mcp remove enrichlayer-v3 --scope user and run this again. The command was: claude mcp add --scope user --transport http enrichlayer-v3 ${URL}\n`,
+      stderr: `error: Claude Code did not add the server: claude exited with 3. If your user settings already have the local enrichlayer server, remove it with claude mcp remove enrichlayer --scope user and run this again. The command was: claude mcp add --scope user --transport http enrichlayer ${URL}\n`,
     },
     {
       client: "codex",
       program: "codex",
       exitCode: 2,
-      stderr: `error: Codex did not add the server: codex exited with 2. If Codex does not know mcp add, update Codex: older versions do not have it. The command was: codex mcp add enrichlayer-v3 --url ${URL}\n`,
+      stderr: `error: Codex did not add the server: codex exited with 2. If Codex does not know mcp add, update Codex: older versions do not have it. The command was: codex mcp add enrichlayer --url ${URL}\n`,
     },
   ];
 
@@ -114,7 +114,7 @@ test("--dry-run prints the client command and does not run it", async (t) => {
 
   assert.deepEqual(result, {
     code: 0,
-    stdout: `${JSON.stringify({ dryRun: true, client: "codex", run: `codex mcp add enrichlayer-v3 --url ${URL}` })}\n`,
+    stdout: `${JSON.stringify({ dryRun: true, client: "codex", run: `codex mcp add enrichlayer --url ${URL}` })}\n`,
     stderr: "",
     homeEntries: [],
   });
@@ -141,11 +141,11 @@ test("Cursor without mcp.json gets a private file with the one entry", async (t)
 
   assert.deepEqual(result, {
     code: 0,
-    stdout: `Added enrichlayer-v3 in ${file}.\nCursor opens the Enrich Layer sign-in page when it connects to the server.\nTo remove the server, delete the enrichlayer-v3 entry from that file.\n`,
+    stdout: `Added enrichlayer in ${file}.\nCursor opens the Enrich Layer sign-in page when it connects to the server.\nTo remove the server, delete the enrichlayer entry from that file.\n`,
     stderr: "",
     homeEntries: [".cursor"],
   });
-  assert.equal(readFileSync(file, "utf8"), `{\n  "mcpServers": {\n    "enrichlayer-v3": {\n      "url": "${URL}"\n    }\n  }\n}\n`);
+  assert.equal(readFileSync(file, "utf8"), `{\n  "mcpServers": {\n    "enrichlayer": {\n      "url": "${URL}"\n    }\n  }\n}\n`);
   assert.equal(modeOf(file), 0o600);
   assert.deepEqual(readdirSync(folder), ["mcp.json"]);
 });
@@ -156,7 +156,7 @@ test("an empty mcp.json is filled in", async (t) => {
   const result = await runCli(["mcp", "install", "cursor"], { home, env });
 
   assert.equal(result.code, 0);
-  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { mcpServers: { "enrichlayer-v3": { url: URL } } });
+  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { mcpServers: { "enrichlayer": { url: URL } } });
 });
 
 test("the entry is added beside the other servers and settings, with the file's indent and mode", async (t) => {
@@ -171,23 +171,23 @@ test("the entry is added beside the other servers and settings, with the file's 
   assert.equal(result.code, 0);
   assert.equal(
     readFileSync(file, "utf8"),
-    `${JSON.stringify({ theme: "dark", mcpServers: { ...before.mcpServers, "enrichlayer-v3": { url: URL } } }, null, 4)}\n`,
+    `${JSON.stringify({ theme: "dark", mcpServers: { ...before.mcpServers, "enrichlayer": { url: URL } } }, null, 4)}\n`,
   );
   assert.equal(modeOf(file), 0o640);
   assert.deepEqual(readdirSync(folder), ["mcp.json"]);
 });
 
 test("a second run finds the entry and leaves the file untouched", async (t) => {
-  const content = `{"mcpServers":{"enrichlayer-v3":{"url":"${URL}"},   "other":{"command":"x"}}}`;
+  const content = `{"mcpServers":{"enrichlayer":{"url":"${URL}"},   "other":{"command":"x"}}}`;
   const { home, file, env } = cursorHome(t, content);
 
   const result = await runCli(["mcp", "install", "cursor"], { home, env });
 
-  assert.deepEqual(result, { code: 0, stdout: `enrichlayer-v3 is already in ${file}.\n`, stderr: "", homeEntries: [".cursor"] });
+  assert.deepEqual(result, { code: 0, stdout: `enrichlayer is already in ${file}.\n`, stderr: "", homeEntries: [".cursor"] });
   assert.equal(readFileSync(file, "utf8"), content);
 });
 
-test("an entry with the earlier address is left as it is", async (t) => {
+test("an entry with the earlier name and address is left as it is", async (t) => {
   const content = '{"mcpServers":{"enrichlayer-v3":{"url":"https://mcp.enrichlayer.com/v3/mcp"}}}';
   const { home, file, env } = cursorHome(t, content);
 
@@ -197,8 +197,8 @@ test("an entry with the earlier address is left as it is", async (t) => {
   assert.equal(readFileSync(file, "utf8"), content);
 });
 
-test("a different enrichlayer-v3 entry is kept unless --force is given", async (t) => {
-  const content = '{\n  "mcpServers": {\n    "enrichlayer-v3": {\n      "command": "npx"\n    }\n  }\n}\n';
+test("a different enrichlayer entry is kept unless --force is given", async (t) => {
+  const content = '{\n  "mcpServers": {\n    "enrichlayer": {\n      "command": "npx"\n    }\n  }\n}\n';
   const { home, file, env } = cursorHome(t, content);
 
   const refused = await runCli(["mcp", "install", "cursor"], { home, env });
@@ -206,7 +206,7 @@ test("a different enrichlayer-v3 entry is kept unless --force is given", async (
   assert.deepEqual(refused, {
     code: 1,
     stdout: "",
-    stderr: `error: ${file} already has a different enrichlayer-v3 entry, such as the local server. Run again with --force to replace it with ${ENTRY}\n`,
+    stderr: `error: ${file} already has a different enrichlayer entry, such as the local server. Run again with --force to replace it with ${ENTRY}\n`,
     homeEntries: [".cursor"],
   });
   assert.equal(readFileSync(file, "utf8"), content);
@@ -214,8 +214,8 @@ test("a different enrichlayer-v3 entry is kept unless --force is given", async (
   const forced = await runCli(["mcp", "install", "cursor", "--force"], { home, env });
 
   assert.equal(forced.code, 0);
-  assert.equal(forced.stdout.split("\n")[0], `Replaced enrichlayer-v3 in ${file}.`);
-  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { mcpServers: { "enrichlayer-v3": { url: URL } } });
+  assert.equal(forced.stdout.split("\n")[0], `Replaced enrichlayer in ${file}.`);
+  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { mcpServers: { "enrichlayer": { url: URL } } });
 });
 
 test("a file that cannot be merged safely is left as it is", async (t) => {
@@ -251,7 +251,7 @@ test("--dry-run shows the change to Cursor's file and writes nothing", async (t)
 
   assert.deepEqual(result, {
     code: 0,
-    stdout: `${JSON.stringify({ dryRun: true, client: "cursor", file, change: "add", entry: { "enrichlayer-v3": { url: URL } } })}\n`,
+    stdout: `${JSON.stringify({ dryRun: true, client: "cursor", file, change: "add", entry: { "enrichlayer": { url: URL } } })}\n`,
     stderr: "",
     homeEntries: [".cursor"],
   });
@@ -268,7 +268,7 @@ test("a linked mcp.json stays a link and the file behind it gets the entry", asy
 
   assert.equal(result.code, 0);
   assert.equal(lstatSync(file).isSymbolicLink(), true);
-  assert.deepEqual(JSON.parse(readFileSync(real, "utf8")), { mcpServers: { "enrichlayer-v3": { url: URL } } });
+  assert.deepEqual(JSON.parse(readFileSync(real, "utf8")), { mcpServers: { "enrichlayer": { url: URL } } });
   assert.deepEqual(readdirSync(folder), ["mcp.json"]);
 });
 
@@ -337,7 +337,7 @@ test("a link through another link reaches the file and both links stay", async (
   assert.equal(readlinkSync(file), middle);
   assert.equal(readlinkSync(middle), real);
   assert.equal(lstatSync(real).isFile(), true);
-  assert.deepEqual(JSON.parse(readFileSync(real, "utf8")), { mcpServers: { "enrichlayer-v3": { url: URL } } });
+  assert.deepEqual(JSON.parse(readFileSync(real, "utf8")), { mcpServers: { "enrichlayer": { url: URL } } });
   assert.deepEqual(listing(elsewhere), ["middle.json", "real.json"]);
   assert.deepEqual(listing(folder), ["mcp.json"]);
 });
@@ -422,11 +422,11 @@ test("a read-only mcp.json is refused and left as it is, unless the entry is alr
   assert.equal(modeOf(file), 0o444);
   assert.deepEqual(listing(folder), ["mcp.json"]);
 
-  const present = cursorHome(t, `{"mcpServers":{"enrichlayer-v3":{"url":"${URL}"}}}`, { mode: 0o444 });
+  const present = cursorHome(t, `{"mcpServers":{"enrichlayer":{"url":"${URL}"}}}`, { mode: 0o444 });
 
   const again = await runCli(["mcp", "install", "cursor"], { home: present.home, env: present.env });
 
-  assert.deepEqual(again, { code: 0, stdout: `enrichlayer-v3 is already in ${present.file}.\n`, stderr: "", homeEntries: [".cursor"] });
+  assert.deepEqual(again, { code: 0, stdout: `enrichlayer is already in ${present.file}.\n`, stderr: "", homeEntries: [".cursor"] });
 });
 
 test("a .cursor folder that cannot be written to is refused, with or without mcp.json", { skip: isRoot }, async (t) => {
