@@ -225,12 +225,12 @@ The sign-in is kept in `session.json` in the same folder as the key file, with m
 
 ## MCP server
 
-`enrichlayer-v3 mcp install <client>` adds the hosted Enrich Layer v3 MCP server, `https://mcp.enrichlayer.com/v3/mcp`, to an MCP client under the name `enrichlayer-v3`. The client then signs in through the browser, so the command reads no API key and writes none.
+`enrichlayer-v3 mcp install <client>` adds the hosted Enrich Layer v3 MCP server, `https://mcp.enrichlayer.com/mcp`, to an MCP client under the name `enrichlayer-v3`. The client then signs in through the browser, so the command reads no API key and writes none. A server added earlier with the address `https://mcp.enrichlayer.com/v3/mcp` keeps working and does not need to be added again.
 
 | Client | What the command does |
 |---|---|
-| `claude-code` | runs `claude mcp add --scope user --transport http enrichlayer-v3 https://mcp.enrichlayer.com/v3/mcp` |
-| `codex` | runs `codex mcp add enrichlayer-v3 --url https://mcp.enrichlayer.com/v3/mcp` |
+| `claude-code` | runs `claude mcp add --scope user --transport http enrichlayer-v3 https://mcp.enrichlayer.com/mcp` |
+| `codex` | runs `codex mcp add enrichlayer-v3 --url https://mcp.enrichlayer.com/mcp` |
 | `vscode` | runs `code --add-mcp` with the server as JSON; VS Code adds it to the user profile |
 | `cursor` | adds the entry to `mcpServers` in `~/.cursor/mcp.json` |
 

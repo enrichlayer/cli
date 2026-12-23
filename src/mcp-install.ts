@@ -4,7 +4,9 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
 export const MCP_SERVER_NAME = "enrichlayer-v3";
-export const MCP_SERVER_URL = "https://mcp.enrichlayer.com/v3/mcp";
+export const MCP_SERVER_URL = "https://mcp.enrichlayer.com/mcp";
+// The address earlier versions installed. It keeps working, so an entry with it is left as it is.
+const EARLIER_MCP_SERVER_URL = "https://mcp.enrichlayer.com/v3/mcp";
 export const MCP_CLIENTS = ["claude-code", "codex", "vscode", "cursor"] as const;
 export type McpClient = (typeof MCP_CLIENTS)[number];
 
@@ -68,7 +70,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 function isCursorEntry(value: unknown): boolean {
-  return isPlainObject(value) && Object.keys(value).length === 1 && value.url === MCP_SERVER_URL;
+  return isPlainObject(value) && Object.keys(value).length === 1 && (value.url === MCP_SERVER_URL || value.url === EARLIER_MCP_SERVER_URL);
 }
 
 function statsOf(path: string, read: (path: string) => Stats): Stats | null {

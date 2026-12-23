@@ -5,9 +5,9 @@ import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const URL = "https://mcp.enrichlayer.com/v3/mcp";
-const ENTRY = '"enrichlayer-v3": {"url":"https://mcp.enrichlayer.com/v3/mcp"}';
-const VSCODE_JSON = '{"name":"enrichlayer-v3","type":"http","url":"https://mcp.enrichlayer.com/v3/mcp"}';
+const URL = "https://mcp.enrichlayer.com/mcp";
+const ENTRY = '"enrichlayer-v3": {"url":"https://mcp.enrichlayer.com/mcp"}';
+const VSCODE_JSON = '{"name":"enrichlayer-v3","type":"http","url":"https://mcp.enrichlayer.com/mcp"}';
 const modeOf = (path) => statSync(path).mode & 0o777;
 
 function fakeClients(t, programs, { exitCode = 0 } = {}) {
@@ -179,6 +179,16 @@ test("the entry is added beside the other servers and settings, with the file's 
 
 test("a second run finds the entry and leaves the file untouched", async (t) => {
   const content = `{"mcpServers":{"enrichlayer-v3":{"url":"${URL}"},   "other":{"command":"x"}}}`;
+  const { home, file, env } = cursorHome(t, content);
+
+  const result = await runCli(["mcp", "install", "cursor"], { home, env });
+
+  assert.deepEqual(result, { code: 0, stdout: `enrichlayer-v3 is already in ${file}.\n`, stderr: "", homeEntries: [".cursor"] });
+  assert.equal(readFileSync(file, "utf8"), content);
+});
+
+test("an entry with the earlier address is left as it is", async (t) => {
+  const content = '{"mcpServers":{"enrichlayer-v3":{"url":"https://mcp.enrichlayer.com/v3/mcp"}}}';
   const { home, file, env } = cursorHome(t, content);
 
   const result = await runCli(["mcp", "install", "cursor"], { home, env });
