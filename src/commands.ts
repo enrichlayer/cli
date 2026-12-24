@@ -101,4 +101,12 @@ export const commandDefs: CommandDef[] = [
     path: "/v3/email/validate",
     description: `Check whether one email address is deliverable. emailStatus is the verdict — ${VERDICTS}; when the domain belongs to a known company, a company summary is attached.`,
   },
+  {
+    path: "/v3/credit-balance",
+    description: [
+      "Show the credits the account has left, from top-ups and from its subscription.",
+      "The call is free.",
+      "The balance can lag behind the latest calls by a few seconds to a few minutes, because credits are deducted in batches.",
+    ].join(" "),
+  },
 ];

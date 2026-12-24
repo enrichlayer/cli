@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Enrich Layer API v3",
-    "version": "0.6.0",
+    "version": "0.7.0",
     "description": "Successful requests consume API credits. Failed requests (4xx/5xx) are not charged.",
     "contact": {
       "name": "Enrich Layer support",
@@ -35,6 +35,10 @@
     {
       "name": "requests",
       "description": "Asynchronous profile requests."
+    },
+    {
+      "name": "account",
+      "description": "Account information."
     }
   ],
   "paths": {
@@ -208,7 +212,7 @@
             "name": "careerInsight",
             "in": "query",
             "required": false,
-            "description": "Include the estimated salary, seniority and the skills listed on the profile, returned in the `careerInsight` section.",
+            "description": "Include seniority and the skills listed on the profile, returned in the `careerInsight` section.",
             "example": "include",
             "schema": {
               "default": "exclude",
@@ -2102,21 +2106,6 @@
                         }
                       ]
                     },
-                    "gender": {
-                      "description": "Gender inferred from the first name; null when it cannot be inferred.",
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "enum": [
-                            "male",
-                            "female"
-                          ]
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
                     "industries": {
                       "type": "array",
                       "items": {
@@ -2728,43 +2717,6 @@
                         {
                           "type": "object",
                           "properties": {
-                            "estimatedSalary": {
-                              "anyOf": [
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "min": {
-                                      "anyOf": [
-                                        {
-                                          "type": "number"
-                                        },
-                                        {
-                                          "type": "null"
-                                        }
-                                      ]
-                                    },
-                                    "max": {
-                                      "anyOf": [
-                                        {
-                                          "type": "number"
-                                        },
-                                        {
-                                          "type": "null"
-                                        }
-                                      ]
-                                    }
-                                  },
-                                  "required": [
-                                    "min",
-                                    "max"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ]
-                            },
                             "seniority": {
                               "anyOf": [
                                 {
@@ -2840,7 +2792,6 @@
                             }
                           },
                           "required": [
-                            "estimatedSalary",
                             "seniority",
                             "skills"
                           ],
@@ -2914,7 +2865,6 @@
                     "contactInformation",
                     "languages",
                     "interests",
-                    "gender",
                     "industries",
                     "socialPresence",
                     "relatedProfiles",
@@ -3314,7 +3264,6 @@
                     "Machine Learning",
                     "Startups"
                   ],
-                  "gender": "female",
                   "industries": [
                     {
                       "id": 6,
@@ -3423,10 +3372,6 @@
                     }
                   },
                   "careerInsight": {
-                    "estimatedSalary": {
-                      "min": 250000,
-                      "max": 350000
-                    },
                     "seniority": {
                       "totalExperienceYears": 7,
                       "currentTenureYears": 5,
@@ -9385,7 +9330,7 @@
       "post": {
         "operationId": "searchPersonV3",
         "summary": "Person Search Endpoint `BETA`",
-        "description": "**Beta.** This endpoint is new and may change, including its filters, response fields and billing, before it is marked stable.\n\nSearch people by typed filters and get a page of teasers: first name, masked last name, location and current roles. Pass a teaser personId to the Person Profile Endpoint for the full profile, or set `enrich` to get full profiles in the results.\n\n**Filters.** Separate fields are ANDed and every list matches any of its values. Text fields take a Boolean expression: words, \"quoted phrases\", parentheses, `OR` / `||`, `AND` / `&&` (also implied between words) and `NOT` / `-`. Operators work in any case and need a space on each side, while `-` goes right before its word: `CEO||CTO` is one word, and `not for profit` runs as NOT for AND profit. An operator with nothing to apply to, such as a lone `Or`, returns 400. Quote a word spelled like an operator to search it as a word, as in `\"not\" for profit` or the first name `\"Or\"`. Wildcards `*` and `?` work except at the start of a word. Any other quoted phrase on a name, title, company, school, degree, field of study, skill, interest, industry or group field matches the whole value. An expression is at most 2,000 characters. Unknown fields, empty values and expressions that do not parse return 400.\n\n**Paging.** For the next page, send the same request with `nextToken` from the previous response. pageSize may change between pages. A change to filters, exclude or enrich returns 410. Without enrich, a search pages through at most 10,000 results. A profile is never returned twice in one search.\n\n**Billing.** A search without enrich costs no credits, and each result uses one of the plan's free results (429 once they run out). With enrich, each enriched hit costs what GET /v3/person costs for the same include flags. A hit that costs no credits uses one free result instead, and is left out once they run out. A hit whose enrichment failed is free, is always returned, and uses no free result. With enrich, pageSize is at most 25, and the balance must cover a full page.",
+        "description": "**Beta.** This endpoint is new and may change, including its filters, response fields and billing, before it is marked stable.\n\nSearch people by typed filters and get a page of teasers: first name, masked last name, location and current roles. Pass a teaser personId to the Person Profile Endpoint for the full profile, or set `enrich` to get full profiles in the results.\n\n**Filters.** Separate fields are ANDed and every list matches any of its values. Text fields take a Boolean expression: words, \"quoted phrases\", parentheses, `OR` / `||`, `AND` / `&&` (also implied between words) and `NOT` / `-`. Operators work in any case and need a space on each side, while `-` goes right before its word: `CEO||CTO` is one word, and `not for profit` runs as NOT for AND profit. An operator with nothing to apply to, such as a lone `Or`, returns 400. Quote a word spelled like an operator to search it as a word, as in `\"not\" for profit` or the first name `\"Or\"`. Wildcards `*` and `?` work except at the start of a word. Any other quoted phrase on a name, title, company, school, degree, field of study, skill, interest, industry, specialty or group field matches the whole value. An expression is at most 2,000 characters. Unknown fields, empty values and expressions that do not parse return 400.\n\n**Paging.** For the next page, send the same request with `nextToken` from the previous response. pageSize may change between pages. A change to filters, exclude or enrich returns 410. Without enrich, a search pages through at most 10,000 results. A profile is never returned twice in one search.\n\n**Billing.** A search without enrich costs no credits, and each result uses one of the plan's free results (429 once they run out). With enrich, each enriched hit costs what GET /v3/person costs for the same include flags. A hit that costs no credits uses one free result instead, and is left out once they run out. A hit whose enrichment failed is free, is always returned, and uses no free result. With enrich, pageSize is at most 25, and the balance must cover a full page.",
         "tags": [
           "people"
         ],
@@ -10343,7 +10288,9 @@
                             "description": "When this person was last updated in the search index, not when the person edited their profile.",
                             "anyOf": [
                               {
-                                "type": "string"
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
                               },
                               {
                                 "type": "null"
@@ -10351,7 +10298,7 @@
                             ]
                           },
                           "enrichmentStatus": {
-                            "description": "Only with enrich. enriched: the full profile is returned. It is billed like GET /v3/person, which charges nothing for a profile with no experience or no education. unavailable: no stored profile (not found, private or deleted) or its enrichment failed, and no credits are charged.",
+                            "description": "Only with enrich. enriched: the full profile is returned. It is billed like GET /v3/person, which charges nothing for a profile with no experience or no education. unavailable: no stored profile (not found or private) or its enrichment failed, and no credits are charged.",
                             "type": "string",
                             "enum": [
                               "enriched",
@@ -12189,21 +12136,6 @@
                                       }
                                     ]
                                   },
-                                  "gender": {
-                                    "description": "Gender inferred from the first name; null when it cannot be inferred.",
-                                    "anyOf": [
-                                      {
-                                        "type": "string",
-                                        "enum": [
-                                          "male",
-                                          "female"
-                                        ]
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ]
-                                  },
                                   "industries": {
                                     "type": "array",
                                     "items": {
@@ -12815,43 +12747,6 @@
                                       {
                                         "type": "object",
                                         "properties": {
-                                          "estimatedSalary": {
-                                            "anyOf": [
-                                              {
-                                                "type": "object",
-                                                "properties": {
-                                                  "min": {
-                                                    "anyOf": [
-                                                      {
-                                                        "type": "number"
-                                                      },
-                                                      {
-                                                        "type": "null"
-                                                      }
-                                                    ]
-                                                  },
-                                                  "max": {
-                                                    "anyOf": [
-                                                      {
-                                                        "type": "number"
-                                                      },
-                                                      {
-                                                        "type": "null"
-                                                      }
-                                                    ]
-                                                  }
-                                                },
-                                                "required": [
-                                                  "min",
-                                                  "max"
-                                                ],
-                                                "additionalProperties": false
-                                              },
-                                              {
-                                                "type": "null"
-                                              }
-                                            ]
-                                          },
                                           "seniority": {
                                             "anyOf": [
                                               {
@@ -12927,7 +12822,6 @@
                                           }
                                         },
                                         "required": [
-                                          "estimatedSalary",
                                           "seniority",
                                           "skills"
                                         ],
@@ -13001,7 +12895,6 @@
                                   "contactInformation",
                                   "languages",
                                   "interests",
-                                  "gender",
                                   "industries",
                                   "socialPresence",
                                   "relatedProfiles",
@@ -13033,11 +12926,11 @@
                       }
                     },
                     "totalCount": {
-                      "description": "Total matches for the filters, not just this page. Counted up to 10,000,000.",
+                      "description": "Total matches for the filters, not just this page. Counted up to 10,000,000. Above 100 it can include people who are never in results.",
                       "type": "integer"
                     },
                     "totalCountRelation": {
-                      "description": "eq when totalCount is exact. gte when the count stopped at 10,000,000.",
+                      "description": "eq when every match is counted. gte when the count stopped at 10,000,000.",
                       "type": "string",
                       "enum": [
                         "eq",
@@ -13361,6 +13254,155 @@
                   "code": 503,
                   "name": "Service Unavailable",
                   "description": "A required dependency is temporarily unavailable."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v3/credit-balance": {
+      "get": {
+        "operationId": "getCreditBalanceV3",
+        "summary": "Credit Balance Endpoint",
+        "description": "Get the credit balance of your account. This call is free. The balance can lag behind your latest requests by a few seconds to a few minutes, because credits are deducted in batches.",
+        "tags": [
+          "account"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-EnrichLayer-Credit-Cost": {
+                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "creditBalance": {
+                      "description": "Credits the account has left, from top-ups and from its subscription.",
+                      "examples": [
+                        1200
+                      ],
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "creditBalance"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-EnrichLayer-Credit-Cost": {
+                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": 401,
+                  "name": "Unauthorized",
+                  "description": "Invalid API key"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-EnrichLayer-Credit-Cost": {
+                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Account has been suspended": {
+                    "summary": "Account has been suspended",
+                    "value": {
+                      "code": 403,
+                      "name": "Forbidden",
+                      "description": "Account has been suspended. Please email support@enrichlayer.com for more information."
+                    }
+                  },
+                  "Account has been deleted": {
+                    "summary": "Account has been deleted",
+                    "value": {
+                      "code": 403,
+                      "name": "Forbidden",
+                      "description": "This account has been deleted. For further assistance, please contact support@enrichlayer.com"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-EnrichLayer-Credit-Cost": {
+                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": 429,
+                  "name": "Too Many Requests",
+                  "description": "Rate limit exceeded. See https://enrichlayer.com/docs/guides/rate-limits"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-EnrichLayer-Credit-Cost": {
+                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": 503,
+                  "name": "Service Unavailable",
+                  "description": "Billing service unavailable"
                 }
               }
             }

@@ -11,7 +11,7 @@ import { cutOffAdvice, describeFailure, EXIT_CODES } from "./errors.js";
 import { v3Params } from "./generated/v3-params.js";
 import { applyInstall, describePlan, MCP_CLIENTS, planInstall } from "./mcp-install.js";
 import { render } from "./output.js";
-import { type AuthAction, type AuthOptions, buildProgram, type CommandRun, commandName, type McpInstallRun, renamedFlagsProblem, splitAssignments } from "./program.js";
+import { type AuthAction, type AuthOptions, buildProgram, type CommandRun, commandName, isBatchable, type McpInstallRun, renamedFlagsProblem, splitAssignments } from "./program.js";
 import { login, logout, type SignInDeps, signInStatus } from "./sign-in-commands.js";
 
 const FIELDS_FORMATS = ["table", "csv"];
@@ -97,11 +97,11 @@ function parseBody(text: string, flags: Record<string, string | number>): { requ
 async function run(command: CommandRun): Promise<void> {
   const { def, params, apiKey, dryRun, fields, input, maxCredits, skip } = command;
   const format = command.format ?? "json";
-  if (def.body) {
+  if (!isBatchable(def)) {
     const refused = input !== undefined ? "--input" : maxCredits !== undefined ? "--max-credits" : skip !== undefined ? "--skip" : null;
-    if (refused) return fail(`${refused} is not available for ${commandName(def.path)}; page with --next-token.`, EXIT_CODES.usage);
-    if (command.body === undefined) return fail("required option '--body <file>' not specified", EXIT_CODES.usage);
+    if (refused) return fail(`${refused} is not available for ${commandName(def.path)}; ${def.body ? "page with --next-token" : "the command takes no parameters"}.`, EXIT_CODES.usage);
   }
+  if (def.body && command.body === undefined) return fail("required option '--body <file>' not specified", EXIT_CODES.usage);
   if (input === undefined && (maxCredits !== undefined || skip !== undefined)) return fail("--max-credits and --skip work only with --input.", EXIT_CODES.usage);
   if (input !== undefined && (command.format !== undefined || fields))
     return fail("--input prints one JSON line per input line; --format and --fields do not apply.", EXIT_CODES.usage);
