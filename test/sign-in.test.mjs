@@ -189,7 +189,7 @@ test("B: a callback that says access_denied reports a declined sign-in and store
   assert.equal(issuer.tokenRequests().length, 0);
 });
 
-test("B: only the first callback is answered; a second one gets 410", async (t) => {
+test("B: only the first callback is accepted; a second one gets 410 or a closed connection", async (t) => {
   const issuer = await startIssuer(t);
   const local = tempStore(t);
   const statuses = [];
@@ -208,7 +208,9 @@ test("B: only the first callback is answered; a second one gets 410", async (t) 
         new Promise((resolve) => {
           let text = "";
           socket.on("data", (chunk) => (text += chunk));
-          socket.on("close", () => resolve(Number(text.split(" ")[1])));
+          // Node 26 resets the second connection when the listener closes.
+          socket.on("error", () => {});
+          socket.on("close", () => resolve(text ? Number(text.split(" ")[1]) : "closed"));
         }),
     );
     for (const socket of sockets) socket.write(`GET /callback?${query} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n`);
@@ -221,7 +223,8 @@ test("B: only the first callback is answered; a second one gets 410", async (t) 
   await login(false, d);
   await browsing;
 
-  assert.deepEqual(statuses.sort((a, b) => a - b), [200, 410]);
+  assert.equal(statuses.length, 2);
+  assert.deepEqual(statuses.filter((status) => status !== 410 && status !== "closed"), [200]);
   assert.equal(issuer.tokenRequests("authorization_code").length, 1);
 });
 

@@ -321,7 +321,7 @@ npm run check:package                   # pack, install the archive in a tempora
 
 The examples in this README are tests: `test/readme.test.mjs` runs every `enrichlayer-v3` line of the `sh` blocks, in order, against a local stand-in for the API.
 
-CI runs the type check and the tests on Node.js 20, 22 and 24, checks the package, and compares the copy with the published spec on every change and every night.
+CI runs the type check and the tests on Node.js 20, 22, 24 and 26, checks the package, and compares the copy with the published spec on every change and every night.
 
 ## License
 

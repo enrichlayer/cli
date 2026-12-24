@@ -121,7 +121,7 @@ test("a call that fetch stops waiting for is a timeout and is not repeated", asy
   t.after(api.close);
   const callV3 = testClient(api.url, { timeoutMs: 5_000 });
   await callV3({ path: "/v3/person", params: { profile: "jane" } });
-  const dispatcherKey = Symbol.for("undici.globalDispatcher.1");
+  const dispatcherKey = ["undici.globalDispatcher.1", "undici.globalDispatcher.2"].map((name) => Symbol.for(name)).find((key) => globalThis[key]?.constructor.name === "Agent");
   const builtInDispatcher = globalThis[dispatcherKey];
   const shortHeadersWait = new builtInDispatcher.constructor({ headersTimeout: 200 });
   globalThis[dispatcherKey] = shortHeadersWait;
