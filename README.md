@@ -40,17 +40,20 @@ A key on the command line stays in the shell history and is visible in the list 
 |---|---|---|
 | `person` | `GET /v3/person` | exactly one of `--profile`, `--email`, `--twitter`, `--facebook`, `--github`, `--person-id`; sections `--social-link`, `--phone-number`, `--personal-email`, `--work-email`, `--career-insight`, `--developer-profile`, `--activities`; `--max-age-seconds` |
 | `person-search` | `POST /v3/person/search` | `--body` (required: a JSON file, or `-` for stdin); `--page-size` (0–100), `--next-token` |
-| `company` | `GET /v3/company` | `--url` (required); sections `--funding`, `--exits`, `--acquisitions`, `--extra`, `--activities`; `--max-age-seconds` |
+| `company` | `GET /v3/company` | exactly one of `--url`, `--domain`; sections `--funding`, `--exits`, `--acquisitions`, `--extra`, `--activities`; `--max-age-seconds` |
 | `company-posts` | `GET /v3/company/posts` | `--url` (required); `--page` (from 1), `--page-size` (1–100) |
 | `company-search` | `GET /v3/company/search` | `--q` (required) |
 | `company-logo` | `GET /v3/company/logo` | `--q` (required) |
 | `email-prospect` | `GET /v3/email/prospect` | `--full-name`, or `--first-name` and/or `--last-name`, together with `--domain`; `--limit` (1–10) |
 | `email-validate` | `GET /v3/email/validate` | `--email` (required) |
 | `credit-balance` | `GET /v3/credit-balance` | none |
+| `limits` | `GET /v3/limits` | none |
 
 Every flag is the API parameter in words joined by hyphens: `maxAgeSeconds` is `--max-age-seconds`, `full_name` is `--full-name`. A section flag takes no value: `--work-email` sends `workEmail=include`, and without it the API leaves the section out. `enrichlayer-v3 <command> --help` describes every flag.
 
-The commands and flags follow v3 API 0.7.0.
+The commands and flags follow v3 API 0.8.0.
+
+v3 API 0.8.0 added two things. `company --domain` looks a company up by its website domain in place of `--url`; a domain no company is known for is a free 404. `limits` prints the rate limits of the account, how much of each is left and the credit balance; the call is free and does not count against any limit.
 
 v3 API 0.7.0 added `credit-balance`, which prints the credits the account has left, from top-ups and from its subscription, in `creditBalance`. The call is free. The balance can lag behind the latest calls by a few seconds to a few minutes, because credits are deducted in batches.
 
@@ -68,7 +71,9 @@ enrichlayer-v3 company-posts --url https://www.linkedin.com/company/microsoft --
 enrichlayer-v3 company-search --q microsoft
 enrichlayer-v3 email-prospect --full-name "Satya Nadella" --domain microsoft.com
 enrichlayer-v3 email-validate --email jane@example.com
+enrichlayer-v3 company --domain microsoft.com
 enrichlayer-v3 credit-balance
+enrichlayer-v3 limits
 ```
 
 ## Output
@@ -117,7 +122,7 @@ enrichlayer-v3 person-search --body search.json --format table --fields personId
 
 ### What a call costs
 
-A search without `enrich` costs no credits. Each person it returns uses one of the free results of the plan, and when they run out the API answers 429 and the CLI exits with 5 and says when they reset; it does not repeat that call. The answer carries `freeResults` next to `creditCost`: `limit`, `remaining` and `resetSeconds`, from the headers of the API. `--page-size 0` returns only `totalCount`, the number of people who match. Ask for few people: the default page is 10.
+A search without `enrich` costs no credits. Each person it returns uses one of the free results of the plan, and when they run out the API answers 429 and the CLI exits with 5 and says when they reset; it does not repeat that call. The answer carries `freeResults` next to `creditCost`: `limit`, `remaining` and `resetSeconds`, from the headers of the API. `--page-size 0` returns only `totalCount`, the number of people who match, and uses one free result. Ask for few people: the default page is 10.
 
 `enrich` in the body returns full profiles in the results, with the same section flags as `person` (`socialLink`, `phoneNumber`, `personalEmail`, `workEmail`, `careerInsight`, `developerProfile`). Each enriched person is charged like a `person` call with the same flags, a page can have at most 25, and the balance must cover the whole page. The CLI does not ask before it sends such a body: look at it with `--dry-run` first.
 
@@ -141,7 +146,7 @@ enrichlayer-v3 person --person-id "$PERSON_ID"
 
 ## Batch input
 
-`--input <file>` runs a command once for every line of a file; `--input -` reads the lines from stdin. It works with every command except `person-search` and `credit-balance`, which stop with exit code 2. Every line is one JSON object, with the API parameter names as keys, as the flags are written without the hyphens (`profile`, `workEmail`, `maxAgeSeconds`, `full_name`). A section takes `"include"` or `true`.
+`--input <file>` runs a command once for every line of a file; `--input -` reads the lines from stdin. It works with every command except `person-search`, `credit-balance` and `limits`, which stop with exit code 2. Every line is one JSON object, with the API parameter names as keys, as the flags are written without the hyphens (`profile`, `workEmail`, `maxAgeSeconds`, `full_name`). A section takes `"include"` or `true`.
 
 ```jsonl
 {"profile": "williamhgates"}

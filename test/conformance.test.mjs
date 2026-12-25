@@ -25,10 +25,11 @@ const FEWEST_FLAGS = {
   "/v3/company/logo": ["--q", "acme.com"],
   "/v3/email/prospect": ["--full-name", "Jane Doe", "--domain", "acme.com"],
   "/v3/email/validate": ["--email", "jane@acme.com"],
+  "/v3/limits": [],
   "/v3/credit-balance": [],
 };
 
-const ONE_OF = { "/v3/person": ["profile", "email", "twitter", "facebook", "github", "personId"] };
+const ONE_OF = { "/v3/person": ["profile", "email", "twitter", "facebook", "github", "personId"], "/v3/company": ["url", "domain"] };
 
 function bodyParams(path) {
   const schema = spec.paths[path].post?.requestBody?.content?.["application/json"]?.schema ?? {};

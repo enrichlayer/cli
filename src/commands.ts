@@ -10,6 +10,7 @@ export interface CommandDef {
 }
 
 const PERSON_IDENTIFIERS = ["profile", "email", "twitter", "facebook", "github", "personId"];
+const COMPANY_IDENTIFIERS = ["url", "domain"];
 
 function flagOf(name: string): string {
   return `--${name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
@@ -17,6 +18,14 @@ function flagOf(name: string): string {
 
 function isGiven(value: unknown): boolean {
   return typeof value === "string" ? value.trim() !== "" : value !== undefined;
+}
+
+function exactlyOneOf(names: string[]): NonNullable<CommandDef["checkParams"]> {
+  return (params) => {
+    const given = names.filter((name) => isGiven(params[name])).map(flagOf);
+    if (given.length === 1) return null;
+    return `Pass exactly one of ${names.map(flagOf).join(", ")}${given.length > 1 ? ` — got ${given.join(", ")}` : ""}.`;
+  };
 }
 
 const SECTIONS = "Section flags add data to the answer and to the cost of the call.";
@@ -35,12 +44,7 @@ export const commandDefs: CommandDef[] = [
       "--personal-email and --work-email return only addresses validated as deliverable.",
       FRESHNESS,
     ].join(" "),
-    checkParams: (params) => {
-      const given = PERSON_IDENTIFIERS.filter((name) => isGiven(params[name])).map(flagOf);
-      if (given.length === 1) return null;
-      const flags = PERSON_IDENTIFIERS.map(flagOf).join(", ");
-      return `Pass exactly one of ${flags}${given.length > 1 ? ` — got ${given.join(", ")}` : ""}.`;
-    },
+    checkParams: exactlyOneOf(PERSON_IDENTIFIERS),
   },
   {
     path: "/v3/person/search",
@@ -51,7 +55,7 @@ export const commandDefs: CommandDef[] = [
       "--body is a JSON file, or - for stdin, with the request: filters (required), exclude, pageSize, nextToken and enrich.",
       "--page-size and --next-token replace the same keys of the body, so the next page is the same command with --next-token.",
       "A search without enrich costs no credits; each person returned uses one of the plan's free results, and the answer shows how many are left in freeResults.",
-      "--page-size 0 returns only the count (totalCount).",
+      "--page-size 0 returns only the count (totalCount) and uses one free result.",
       "enrich in the body returns full profiles; every enriched person is charged like the person command, and a page can have at most 25.",
       "Pass the personId of a teaser to person --person-id for its profile.",
       "A change to filters, exclude or enrich between pages ends the search (exit code 2); run it again without --next-token.",
@@ -61,7 +65,12 @@ export const commandDefs: CommandDef[] = [
   {
     path: "/v3/company",
     renamedParams: { fundingData: "funding", exitData: "exits" },
-    description: ["Look up a company by its LinkedIn company or showcase page URL (--url).", SECTIONS, FRESHNESS].join(" "),
+    description: [
+      "Look up a company by exactly one identifier: --url (LinkedIn company or showcase page URL) or --domain (website domain, such as microsoft.com).",
+      SECTIONS,
+      FRESHNESS,
+    ].join(" "),
+    checkParams: exactlyOneOf(COMPANY_IDENTIFIERS),
   },
   {
     path: "/v3/company/posts",
@@ -100,6 +109,14 @@ export const commandDefs: CommandDef[] = [
   {
     path: "/v3/email/validate",
     description: `Check whether one email address is deliverable. emailStatus is the verdict — ${VERDICTS}; when the domain belongs to a known company, a company summary is attached.`,
+  },
+  {
+    path: "/v3/limits",
+    description: [
+      "Show the rate limits of the account, how much of each is left, and the credit balance.",
+      "The call is free and does not count against any limit.",
+      "Run it before a long batch to choose how fast to send requests.",
+    ].join(" "),
   },
   {
     path: "/v3/credit-balance",
