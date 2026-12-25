@@ -115,7 +115,7 @@ test("wrong flags and values exit with 2 before any request", async (t) => {
   const { api, env } = await withApi(t);
   const cases = [
     [["person", "--profile", "jane", "--bogus"], "error: unknown option '--bogus'\n"],
-    [["company"], "error: required option '--url <value>' not specified\n"],
+    [["company"], "error: Pass exactly one of --url, --domain.\n"],
     [["company-posts", "--page", "2"], "error: required option '--url <value>' not specified\n"],
     [
       ["email-prospect", "--full-name", "Jane Doe", "--domain", "acme.com", "--limit", "11"],

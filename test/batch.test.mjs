@@ -298,7 +298,7 @@ test("a wrong input is refused with the line numbers before any request, exit 2"
 test("a line without a required parameter is refused, and so are an empty input, a missing file and too large a --skip", async (t) => {
   const { api, env } = await withApi(t);
 
-  const missing = await runCli(["company", "--input", inputFile(t, jsonl({ funding: true }))], { env });
+  const missing = await runCli(["company-posts", "--input", inputFile(t, jsonl({ page: 2 }))], { env });
   const empty = await runCli(["person", "--input", "-"], { env, input: "\n" });
   const absent = await runCli(["person", "--input", join(tempDir(t), "nope.jsonl")], { env });
   const skipped = await runCli(["person", "--input", inputFile(t, jsonl({ profile: "a" })), "--skip", "2"], { env });

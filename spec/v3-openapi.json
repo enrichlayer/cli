@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Enrich Layer API v3",
-    "version": "0.7.0",
+    "version": "0.8.0",
     "description": "Successful requests consume API credits. Failed requests (4xx/5xx) are not charged.",
     "contact": {
       "name": "Enrich Layer support",
@@ -274,6 +274,15 @@
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -3396,13 +3405,22 @@
             }
           },
           "400": {
-            "description": "Bad Request",
+            "description": "Bad Request\n\n`reason`: `validation_error` (a parameter or body field is missing or invalid).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -3416,7 +3434,8 @@
                     "value": {
                       "code": 400,
                       "name": "Bad Request",
-                      "description": "Provide valid parameters"
+                      "description": "Provide valid parameters",
+                      "reason": "validation_error"
                     }
                   },
                   "No identifier provided": {
@@ -3424,7 +3443,8 @@
                     "value": {
                       "code": 400,
                       "name": "Bad Request",
-                      "description": "Provide one of: personId, email, profile, facebook, twitter, or github"
+                      "description": "Provide one of: personId, email, profile, facebook, twitter, or github",
+                      "reason": "validation_error"
                     }
                   },
                   "Invalid profile URL: wrong format": {
@@ -3432,7 +3452,8 @@
                     "value": {
                       "code": 400,
                       "name": "Bad Request",
-                      "description": "Must be profile URL (https://example.com/in/...)"
+                      "description": "Must be profile URL (https://example.com/in/...)",
+                      "reason": "validation_error"
                     }
                   },
                   "Invalid profile URL: no letters or digits after /in/": {
@@ -3440,7 +3461,8 @@
                     "value": {
                       "code": 400,
                       "name": "Bad Request",
-                      "description": "Must contain at least one Unicode letter or digit"
+                      "description": "Must contain at least one Unicode letter or digit",
+                      "reason": "validation_error"
                     }
                   },
                   "Invalid profile URL: URL after /in/": {
@@ -3448,7 +3470,8 @@
                     "value": {
                       "code": 400,
                       "name": "Bad Request",
-                      "description": "Must not start with http: or https:"
+                      "description": "Must not start with http: or https:",
+                      "reason": "validation_error"
                     }
                   },
                   "Invalid facebook or twitter identifier": {
@@ -3456,7 +3479,8 @@
                     "value": {
                       "code": 400,
                       "name": "Bad Request",
-                      "description": "Invalid input"
+                      "description": "Invalid input",
+                      "reason": "validation_error"
                     }
                   },
                   "Invalid personId": {
@@ -3464,7 +3488,8 @@
                     "value": {
                       "code": 400,
                       "name": "Bad Request",
-                      "description": "personId must be a personId from a search result."
+                      "description": "personId must be a personId from a search result.",
+                      "reason": "validation_error"
                     }
                   }
                 }
@@ -3472,30 +3497,7 @@
             }
           },
           "401": {
-            "description": "Unauthorized",
-            "headers": {
-              "X-Request-Id": {
-                "$ref": "#/components/headers/X-Request-Id"
-              },
-              "X-EnrichLayer-Credit-Cost": {
-                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                },
-                "example": {
-                  "code": 401,
-                  "name": "Unauthorized",
-                  "description": "Invalid API key"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
+            "description": "Unauthorized\n\n`reason`: `invalid_api_key` (the API key or sign-in token is missing, unknown, expired, no longer accepted or for another environment), `v3_api_key_required` (the endpoint takes only a v3 API key).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
@@ -3510,12 +3512,60 @@
                   "$ref": "#/components/schemas/Error"
                 },
                 "examples": {
+                  "Invalid API key": {
+                    "summary": "Invalid API key",
+                    "value": {
+                      "code": 401,
+                      "name": "Unauthorized",
+                      "description": "Invalid API key",
+                      "reason": "invalid_api_key"
+                    }
+                  },
+                  "v3 API key required": {
+                    "summary": "v3 API key required",
+                    "value": {
+                      "code": 401,
+                      "name": "Unauthorized",
+                      "description": "This endpoint needs a v3 API key (el_v3_…). v3 is in private beta. Contact support for access.",
+                      "reason": "v3_api_key_required"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden\n\n`reason`: `account_suspended` (the account is suspended), `account_deleted` (the account is deleted), `v3_access_required` (the account has no access to the v3 API), `insufficient_credits` (the account has too few credits for the request), `auto_topup_limit_reached` (the account has too few credits, and another auto top-up would pass its limit).",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-EnrichLayer-Credit-Cost": {
+                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
                   "Account has been suspended": {
                     "summary": "Account has been suspended",
                     "value": {
                       "code": 403,
                       "name": "Forbidden",
-                      "description": "Account has been suspended. Please email support@enrichlayer.com for more information."
+                      "description": "Account has been suspended. Please email support@enrichlayer.com for more information.",
+                      "reason": "account_suspended"
                     }
                   },
                   "Account has been deleted": {
@@ -3523,7 +3573,17 @@
                     "value": {
                       "code": 403,
                       "name": "Forbidden",
-                      "description": "This account has been deleted. For further assistance, please contact support@enrichlayer.com"
+                      "description": "This account has been deleted. For further assistance, please contact support@enrichlayer.com",
+                      "reason": "account_deleted"
+                    }
+                  },
+                  "No v3 access": {
+                    "summary": "No v3 access",
+                    "value": {
+                      "code": 403,
+                      "name": "Forbidden",
+                      "description": "v3 is in private beta. Contact support for access.",
+                      "reason": "v3_access_required"
                     }
                   },
                   "Insufficient credits": {
@@ -3531,7 +3591,8 @@
                     "value": {
                       "code": 403,
                       "name": "Forbidden",
-                      "description": "Insufficient credits. You need 1 credits for this request. Please top-up your credits or modify your request."
+                      "description": "Insufficient credits. You need 1 credits for this request. Please top-up your credits or modify your request.",
+                      "reason": "insufficient_credits"
                     }
                   },
                   "Auto top-up limit reached": {
@@ -3539,7 +3600,8 @@
                     "value": {
                       "code": 403,
                       "name": "Forbidden",
-                      "description": "1000 of the 1000 auto top up limit has been made in the current period. Subsequent auto top ups would exceed the limit."
+                      "description": "1000 of the 1000 auto top up limit has been made in the current period. Subsequent auto top ups would exceed the limit.",
+                      "reason": "auto_topup_limit_reached"
                     }
                   }
                 }
@@ -3547,13 +3609,22 @@
             }
           },
           "404": {
-            "description": "Not Found",
+            "description": "Not Found\n\n`reason`: `person_not_found` (no data was found for this person).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -3564,19 +3635,29 @@
                 "example": {
                   "code": 404,
                   "name": "Not Found",
-                  "description": "Person not found"
+                  "description": "Person not found",
+                  "reason": "person_not_found"
                 }
               }
             }
           },
           "409": {
-            "description": "Conflict",
+            "description": "Conflict\n\n`reason`: `freshness_conflict` (only a profile older than maxAgeSeconds is available).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -3588,19 +3669,32 @@
                   "code": 409,
                   "name": "Conflict",
                   "description": "A fresh profile could not be fetched; a cached profile exists but is older than the requested maxAgeSeconds. Retry the request, or raise maxAgeSeconds to accept the cached profile.",
+                  "reason": "freshness_conflict",
                   "cachedProfileAgeSeconds": 5184000
                 }
               }
             }
           },
           "429": {
-            "description": "Too Many Requests",
+            "description": "Too Many Requests\n\n`reason`: `rate_limit_exceeded` (the account sent too many requests).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
               }
             },
             "content": {
@@ -3611,19 +3705,29 @@
                 "example": {
                   "code": 429,
                   "name": "Too Many Requests",
-                  "description": "Rate limit exceeded. See https://enrichlayer.com/docs/guides/rate-limits"
+                  "description": "Rate limit exceeded. See https://enrichlayer.com/docs/guides/rate-limits",
+                  "reason": "rate_limit_exceeded"
                 }
               }
             }
           },
           "500": {
-            "description": "Internal Server Error",
+            "description": "Internal Server Error\n\n`reason`: `internal_error` (the request failed on our side).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -3634,19 +3738,29 @@
                 "example": {
                   "code": 500,
                   "name": "Internal Server Error",
-                  "description": "Failed to fetch data"
+                  "description": "Failed to fetch data",
+                  "reason": "internal_error"
                 }
               }
             }
           },
           "503": {
-            "description": "Service Unavailable",
+            "description": "Service Unavailable\n\n`reason`: `service_unavailable` (a service the request needs is temporarily unavailable).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -3657,7 +3771,8 @@
                 "example": {
                   "code": 503,
                   "name": "Service Unavailable",
-                  "description": "Billing service unavailable"
+                  "description": "Billing service unavailable",
+                  "reason": "service_unavailable"
                 }
               }
             }
@@ -3669,7 +3784,7 @@
       "get": {
         "operationId": "getCompanyV3",
         "summary": "Company Profile Endpoint",
-        "description": "Look up a company by its company or showcase page URL.",
+        "description": "Look up a company by its company or showcase page URL, or by its website domain. One of `url` and `domain` is required, and only one: a request with both is refused. A domain no company is known for answers 404 and is not charged.",
         "tags": [
           "company"
         ],
@@ -3715,9 +3830,19 @@
           {
             "name": "url",
             "in": "query",
-            "required": true,
-            "description": "Company or showcase page URL to look up.",
+            "required": false,
+            "description": "Company or showcase page URL to look up. Provide either `url` or `domain`, not both.",
             "example": "https://linkedin.com/company/microsoft/",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "domain",
+            "in": "query",
+            "required": false,
+            "description": "Website domain of the company to look up, as a hostname without scheme, path, or port. Provide either `url` or `domain`, not both.",
+            "example": "microsoft.com",
             "schema": {
               "type": "string"
             }
@@ -3818,6 +3943,15 @@
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -7081,13 +7215,22 @@
             }
           },
           "400": {
-            "description": "Bad Request",
+            "description": "Bad Request\n\n`reason`: `validation_error` (a parameter or body field is missing or invalid).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -7101,7 +7244,26 @@
                     "value": {
                       "code": 400,
                       "name": "Bad Request",
-                      "description": "Please provide valid parameters"
+                      "description": "Please provide valid parameters",
+                      "reason": "validation_error"
+                    }
+                  },
+                  "Missing identifier": {
+                    "summary": "Missing identifier",
+                    "value": {
+                      "code": 400,
+                      "name": "Bad Request",
+                      "description": "Provide url or domain",
+                      "reason": "validation_error"
+                    }
+                  },
+                  "Two identifiers": {
+                    "summary": "Two identifiers",
+                    "value": {
+                      "code": 400,
+                      "name": "Bad Request",
+                      "description": "Provide either url or domain, not both",
+                      "reason": "validation_error"
                     }
                   },
                   "Invalid company URL: bad encoding": {
@@ -7109,7 +7271,8 @@
                     "value": {
                       "code": 400,
                       "name": "Bad Request",
-                      "description": "Provided company identifier contains invalid encoding"
+                      "description": "Provided company identifier contains invalid encoding",
+                      "reason": "validation_error"
                     }
                   },
                   "Invalid company URL: school page": {
@@ -7117,7 +7280,8 @@
                     "value": {
                       "code": 400,
                       "name": "Bad Request",
-                      "description": "Please use /api/v2/school. See https://enrichlayer.com/docs/api/v2/school-api/school-profile"
+                      "description": "Please use /api/v2/school. See https://enrichlayer.com/docs/api/v2/school-api/school-profile",
+                      "reason": "validation_error"
                     }
                   },
                   "Invalid company URL: not a company or showcase page": {
@@ -7125,7 +7289,17 @@
                     "value": {
                       "code": 400,
                       "name": "Bad Request",
-                      "description": "Must be company or showcase URL"
+                      "description": "Must be company or showcase URL",
+                      "reason": "validation_error"
+                    }
+                  },
+                  "Invalid domain": {
+                    "summary": "Invalid domain",
+                    "value": {
+                      "code": 400,
+                      "name": "Bad Request",
+                      "description": "domain must be a hostname without scheme, path, or port, for example microsoft.com",
+                      "reason": "validation_error"
                     }
                   }
                 }
@@ -7133,30 +7307,7 @@
             }
           },
           "401": {
-            "description": "Unauthorized",
-            "headers": {
-              "X-Request-Id": {
-                "$ref": "#/components/headers/X-Request-Id"
-              },
-              "X-EnrichLayer-Credit-Cost": {
-                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                },
-                "example": {
-                  "code": 401,
-                  "name": "Unauthorized",
-                  "description": "Invalid API key"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
+            "description": "Unauthorized\n\n`reason`: `invalid_api_key` (the API key or sign-in token is missing, unknown, expired, no longer accepted or for another environment), `v3_api_key_required` (the endpoint takes only a v3 API key).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
@@ -7171,12 +7322,60 @@
                   "$ref": "#/components/schemas/Error"
                 },
                 "examples": {
+                  "Invalid API key": {
+                    "summary": "Invalid API key",
+                    "value": {
+                      "code": 401,
+                      "name": "Unauthorized",
+                      "description": "Invalid API key",
+                      "reason": "invalid_api_key"
+                    }
+                  },
+                  "v3 API key required": {
+                    "summary": "v3 API key required",
+                    "value": {
+                      "code": 401,
+                      "name": "Unauthorized",
+                      "description": "This endpoint needs a v3 API key (el_v3_…). v3 is in private beta. Contact support for access.",
+                      "reason": "v3_api_key_required"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden\n\n`reason`: `account_suspended` (the account is suspended), `account_deleted` (the account is deleted), `v3_access_required` (the account has no access to the v3 API), `insufficient_credits` (the account has too few credits for the request), `auto_topup_limit_reached` (the account has too few credits, and another auto top-up would pass its limit).",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-EnrichLayer-Credit-Cost": {
+                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
                   "Account has been suspended": {
                     "summary": "Account has been suspended",
                     "value": {
                       "code": 403,
                       "name": "Forbidden",
-                      "description": "Account has been suspended. Please email support@enrichlayer.com for more information."
+                      "description": "Account has been suspended. Please email support@enrichlayer.com for more information.",
+                      "reason": "account_suspended"
                     }
                   },
                   "Account has been deleted": {
@@ -7184,7 +7383,17 @@
                     "value": {
                       "code": 403,
                       "name": "Forbidden",
-                      "description": "This account has been deleted. For further assistance, please contact support@enrichlayer.com"
+                      "description": "This account has been deleted. For further assistance, please contact support@enrichlayer.com",
+                      "reason": "account_deleted"
+                    }
+                  },
+                  "No v3 access": {
+                    "summary": "No v3 access",
+                    "value": {
+                      "code": 403,
+                      "name": "Forbidden",
+                      "description": "v3 is in private beta. Contact support for access.",
+                      "reason": "v3_access_required"
                     }
                   },
                   "Insufficient credits": {
@@ -7192,7 +7401,8 @@
                     "value": {
                       "code": 403,
                       "name": "Forbidden",
-                      "description": "Insufficient credits. You need 1 credits for this request. Please top-up your credits or modify your request."
+                      "description": "Insufficient credits. You need 1 credits for this request. Please top-up your credits or modify your request.",
+                      "reason": "insufficient_credits"
                     }
                   },
                   "Auto top-up limit reached": {
@@ -7200,7 +7410,8 @@
                     "value": {
                       "code": 403,
                       "name": "Forbidden",
-                      "description": "1000 of the 1000 auto top up limit has been made in the current period. Subsequent auto top ups would exceed the limit."
+                      "description": "1000 of the 1000 auto top up limit has been made in the current period. Subsequent auto top ups would exceed the limit.",
+                      "reason": "auto_topup_limit_reached"
                     }
                   }
                 }
@@ -7208,13 +7419,22 @@
             }
           },
           "404": {
-            "description": "Not Found",
+            "description": "Not Found\n\n`reason`: `company_not_found` (no data was found for this company).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -7225,19 +7445,29 @@
                 "example": {
                   "code": 404,
                   "name": "Not Found",
-                  "description": "Company not found"
+                  "description": "Company not found",
+                  "reason": "company_not_found"
                 }
               }
             }
           },
           "409": {
-            "description": "Conflict",
+            "description": "Conflict\n\n`reason`: `freshness_conflict` (only a profile older than maxAgeSeconds is available).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -7249,19 +7479,32 @@
                   "code": 409,
                   "name": "Conflict",
                   "description": "A fresh profile could not be fetched; a cached profile exists but is older than the requested maxAgeSeconds. Retry the request, or raise maxAgeSeconds to accept the cached profile.",
+                  "reason": "freshness_conflict",
                   "cachedProfileAgeSeconds": 5184000
                 }
               }
             }
           },
           "429": {
-            "description": "Too Many Requests",
+            "description": "Too Many Requests\n\n`reason`: `rate_limit_exceeded` (the account sent too many requests).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
               }
             },
             "content": {
@@ -7272,19 +7515,29 @@
                 "example": {
                   "code": 429,
                   "name": "Too Many Requests",
-                  "description": "Rate limit exceeded. See https://enrichlayer.com/docs/guides/rate-limits"
+                  "description": "Rate limit exceeded. See https://enrichlayer.com/docs/guides/rate-limits",
+                  "reason": "rate_limit_exceeded"
                 }
               }
             }
           },
           "500": {
-            "description": "Internal Server Error",
+            "description": "Internal Server Error\n\n`reason`: `internal_error` (the request failed on our side).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -7295,19 +7548,29 @@
                 "example": {
                   "code": 500,
                   "name": "Internal Server Error",
-                  "description": "Failed to fetch data"
+                  "description": "Failed to fetch data",
+                  "reason": "internal_error"
                 }
               }
             }
           },
           "503": {
-            "description": "Service Unavailable",
+            "description": "Service Unavailable\n\n`reason`: `service_unavailable` (a service the request needs is temporarily unavailable).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -7318,7 +7581,8 @@
                 "example": {
                   "code": 503,
                   "name": "Service Unavailable",
-                  "description": "Billing service unavailable"
+                  "description": "Billing service unavailable",
+                  "reason": "service_unavailable"
                 }
               }
             }
@@ -7418,6 +7682,15 @@
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -7504,13 +7777,22 @@
             }
           },
           "400": {
-            "description": "Bad Request",
+            "description": "Bad Request\n\n`reason`: `validation_error` (a parameter or body field is missing or invalid).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -7524,7 +7806,8 @@
                     "value": {
                       "code": 400,
                       "name": "Bad Request",
-                      "description": "Please provide valid parameters"
+                      "description": "Please provide valid parameters",
+                      "reason": "validation_error"
                     }
                   },
                   "Invalid company URL: bad encoding": {
@@ -7532,7 +7815,8 @@
                     "value": {
                       "code": 400,
                       "name": "Bad Request",
-                      "description": "Provided company identifier contains invalid encoding"
+                      "description": "Provided company identifier contains invalid encoding",
+                      "reason": "validation_error"
                     }
                   },
                   "Invalid company URL: school page": {
@@ -7540,7 +7824,8 @@
                     "value": {
                       "code": 400,
                       "name": "Bad Request",
-                      "description": "Please use /api/v2/school. See https://enrichlayer.com/docs/api/v2/school-api/school-profile"
+                      "description": "Please use /api/v2/school. See https://enrichlayer.com/docs/api/v2/school-api/school-profile",
+                      "reason": "validation_error"
                     }
                   },
                   "Invalid company URL: not a company or showcase page": {
@@ -7548,7 +7833,8 @@
                     "value": {
                       "code": 400,
                       "name": "Bad Request",
-                      "description": "Must be company or showcase URL"
+                      "description": "Must be company or showcase URL",
+                      "reason": "validation_error"
                     }
                   }
                 }
@@ -7556,30 +7842,7 @@
             }
           },
           "401": {
-            "description": "Unauthorized",
-            "headers": {
-              "X-Request-Id": {
-                "$ref": "#/components/headers/X-Request-Id"
-              },
-              "X-EnrichLayer-Credit-Cost": {
-                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                },
-                "example": {
-                  "code": 401,
-                  "name": "Unauthorized",
-                  "description": "Invalid API key"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
+            "description": "Unauthorized\n\n`reason`: `invalid_api_key` (the API key or sign-in token is missing, unknown, expired, no longer accepted or for another environment), `v3_api_key_required` (the endpoint takes only a v3 API key).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
@@ -7594,12 +7857,60 @@
                   "$ref": "#/components/schemas/Error"
                 },
                 "examples": {
+                  "Invalid API key": {
+                    "summary": "Invalid API key",
+                    "value": {
+                      "code": 401,
+                      "name": "Unauthorized",
+                      "description": "Invalid API key",
+                      "reason": "invalid_api_key"
+                    }
+                  },
+                  "v3 API key required": {
+                    "summary": "v3 API key required",
+                    "value": {
+                      "code": 401,
+                      "name": "Unauthorized",
+                      "description": "This endpoint needs a v3 API key (el_v3_…). v3 is in private beta. Contact support for access.",
+                      "reason": "v3_api_key_required"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden\n\n`reason`: `account_suspended` (the account is suspended), `account_deleted` (the account is deleted), `v3_access_required` (the account has no access to the v3 API).",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-EnrichLayer-Credit-Cost": {
+                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
                   "Account has been suspended": {
                     "summary": "Account has been suspended",
                     "value": {
                       "code": 403,
                       "name": "Forbidden",
-                      "description": "Account has been suspended. Please email support@enrichlayer.com for more information."
+                      "description": "Account has been suspended. Please email support@enrichlayer.com for more information.",
+                      "reason": "account_suspended"
                     }
                   },
                   "Account has been deleted": {
@@ -7607,7 +7918,17 @@
                     "value": {
                       "code": 403,
                       "name": "Forbidden",
-                      "description": "This account has been deleted. For further assistance, please contact support@enrichlayer.com"
+                      "description": "This account has been deleted. For further assistance, please contact support@enrichlayer.com",
+                      "reason": "account_deleted"
+                    }
+                  },
+                  "No v3 access": {
+                    "summary": "No v3 access",
+                    "value": {
+                      "code": 403,
+                      "name": "Forbidden",
+                      "description": "v3 is in private beta. Contact support for access.",
+                      "reason": "v3_access_required"
                     }
                   }
                 }
@@ -7615,13 +7936,22 @@
             }
           },
           "404": {
-            "description": "Not Found",
+            "description": "Not Found\n\n`reason`: `company_not_found` (no data was found for this company).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -7632,19 +7962,32 @@
                 "example": {
                   "code": 404,
                   "name": "Not Found",
-                  "description": "Company not found"
+                  "description": "Company not found",
+                  "reason": "company_not_found"
                 }
               }
             }
           },
           "429": {
-            "description": "Too Many Requests",
+            "description": "Too Many Requests\n\n`reason`: `rate_limit_exceeded` (the account sent too many requests).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
               }
             },
             "content": {
@@ -7655,19 +7998,29 @@
                 "example": {
                   "code": 429,
                   "name": "Too Many Requests",
-                  "description": "Rate limit exceeded. See https://enrichlayer.com/docs/guides/rate-limits"
+                  "description": "Rate limit exceeded. See https://enrichlayer.com/docs/guides/rate-limits",
+                  "reason": "rate_limit_exceeded"
                 }
               }
             }
           },
           "500": {
-            "description": "Internal Server Error",
+            "description": "Internal Server Error\n\n`reason`: `internal_error` (the request failed on our side).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -7678,19 +8031,29 @@
                 "example": {
                   "code": 500,
                   "name": "Internal Server Error",
-                  "description": "Failed to fetch data"
+                  "description": "Failed to fetch data",
+                  "reason": "internal_error"
                 }
               }
             }
           },
           "503": {
-            "description": "Service Unavailable",
+            "description": "Service Unavailable\n\n`reason`: `service_unavailable` (a service the request needs is temporarily unavailable).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -7701,7 +8064,8 @@
                 "example": {
                   "code": 503,
                   "name": "Service Unavailable",
-                  "description": "Billing service unavailable"
+                  "description": "Billing service unavailable",
+                  "reason": "service_unavailable"
                 }
               }
             }
@@ -7739,6 +8103,15 @@
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -7893,13 +8266,22 @@
             }
           },
           "400": {
-            "description": "Bad Request",
+            "description": "Bad Request\n\n`reason`: `validation_error` (a parameter or body field is missing or invalid).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -7910,36 +8292,14 @@
                 "example": {
                   "code": 400,
                   "name": "Bad Request",
-                  "description": "Provide q"
+                  "description": "Provide q",
+                  "reason": "validation_error"
                 }
               }
             }
           },
           "401": {
-            "description": "Unauthorized",
-            "headers": {
-              "X-Request-Id": {
-                "$ref": "#/components/headers/X-Request-Id"
-              },
-              "X-EnrichLayer-Credit-Cost": {
-                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                },
-                "example": {
-                  "code": 401,
-                  "name": "Unauthorized",
-                  "description": "Invalid API key"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
+            "description": "Unauthorized\n\n`reason`: `invalid_api_key` (the API key or sign-in token is missing, unknown, expired, no longer accepted or for another environment), `v3_api_key_required` (the endpoint takes only a v3 API key).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
@@ -7954,12 +8314,60 @@
                   "$ref": "#/components/schemas/Error"
                 },
                 "examples": {
+                  "Invalid API key": {
+                    "summary": "Invalid API key",
+                    "value": {
+                      "code": 401,
+                      "name": "Unauthorized",
+                      "description": "Invalid API key",
+                      "reason": "invalid_api_key"
+                    }
+                  },
+                  "v3 API key required": {
+                    "summary": "v3 API key required",
+                    "value": {
+                      "code": 401,
+                      "name": "Unauthorized",
+                      "description": "This endpoint needs a v3 API key (el_v3_…). v3 is in private beta. Contact support for access.",
+                      "reason": "v3_api_key_required"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden\n\n`reason`: `account_suspended` (the account is suspended), `account_deleted` (the account is deleted), `v3_access_required` (the account has no access to the v3 API).",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-EnrichLayer-Credit-Cost": {
+                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
                   "Account has been suspended": {
                     "summary": "Account has been suspended",
                     "value": {
                       "code": 403,
                       "name": "Forbidden",
-                      "description": "Account has been suspended. Please email support@enrichlayer.com for more information."
+                      "description": "Account has been suspended. Please email support@enrichlayer.com for more information.",
+                      "reason": "account_suspended"
                     }
                   },
                   "Account has been deleted": {
@@ -7967,7 +8375,17 @@
                     "value": {
                       "code": 403,
                       "name": "Forbidden",
-                      "description": "This account has been deleted. For further assistance, please contact support@enrichlayer.com"
+                      "description": "This account has been deleted. For further assistance, please contact support@enrichlayer.com",
+                      "reason": "account_deleted"
+                    }
+                  },
+                  "No v3 access": {
+                    "summary": "No v3 access",
+                    "value": {
+                      "code": 403,
+                      "name": "Forbidden",
+                      "description": "v3 is in private beta. Contact support for access.",
+                      "reason": "v3_access_required"
                     }
                   }
                 }
@@ -7975,13 +8393,25 @@
             }
           },
           "429": {
-            "description": "Too Many Requests",
+            "description": "Too Many Requests\n\n`reason`: `rate_limit_exceeded` (the account sent too many requests).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
               }
             },
             "content": {
@@ -7992,19 +8422,29 @@
                 "example": {
                   "code": 429,
                   "name": "Too Many Requests",
-                  "description": "Rate limit exceeded. See https://enrichlayer.com/docs/guides/rate-limits"
+                  "description": "Rate limit exceeded. See https://enrichlayer.com/docs/guides/rate-limits",
+                  "reason": "rate_limit_exceeded"
                 }
               }
             }
           },
           "500": {
-            "description": "Internal Server Error",
+            "description": "Internal Server Error\n\n`reason`: `internal_error` (the request failed on our side).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -8015,19 +8455,29 @@
                 "example": {
                   "code": 500,
                   "name": "Internal Server Error",
-                  "description": "Failed to fetch data"
+                  "description": "Failed to fetch data",
+                  "reason": "internal_error"
                 }
               }
             }
           },
           "503": {
-            "description": "Service Unavailable",
+            "description": "Service Unavailable\n\n`reason`: `service_unavailable` (a service the request needs is temporarily unavailable).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -8038,7 +8488,8 @@
                 "example": {
                   "code": 503,
                   "name": "Service Unavailable",
-                  "description": "Billing service unavailable"
+                  "description": "Billing service unavailable",
+                  "reason": "service_unavailable"
                 }
               }
             }
@@ -8076,6 +8527,15 @@
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -8230,13 +8690,22 @@
             }
           },
           "400": {
-            "description": "Bad Request",
+            "description": "Bad Request\n\n`reason`: `validation_error` (a parameter or body field is missing or invalid).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -8247,36 +8716,14 @@
                 "example": {
                   "code": 400,
                   "name": "Bad Request",
-                  "description": "Provide q"
+                  "description": "Provide q",
+                  "reason": "validation_error"
                 }
               }
             }
           },
           "401": {
-            "description": "Unauthorized",
-            "headers": {
-              "X-Request-Id": {
-                "$ref": "#/components/headers/X-Request-Id"
-              },
-              "X-EnrichLayer-Credit-Cost": {
-                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                },
-                "example": {
-                  "code": 401,
-                  "name": "Unauthorized",
-                  "description": "Invalid API key"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
+            "description": "Unauthorized\n\n`reason`: `invalid_api_key` (the API key or sign-in token is missing, unknown, expired, no longer accepted or for another environment), `v3_api_key_required` (the endpoint takes only a v3 API key).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
@@ -8291,12 +8738,60 @@
                   "$ref": "#/components/schemas/Error"
                 },
                 "examples": {
+                  "Invalid API key": {
+                    "summary": "Invalid API key",
+                    "value": {
+                      "code": 401,
+                      "name": "Unauthorized",
+                      "description": "Invalid API key",
+                      "reason": "invalid_api_key"
+                    }
+                  },
+                  "v3 API key required": {
+                    "summary": "v3 API key required",
+                    "value": {
+                      "code": 401,
+                      "name": "Unauthorized",
+                      "description": "This endpoint needs a v3 API key (el_v3_…). v3 is in private beta. Contact support for access.",
+                      "reason": "v3_api_key_required"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden\n\n`reason`: `account_suspended` (the account is suspended), `account_deleted` (the account is deleted), `v3_access_required` (the account has no access to the v3 API).",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-EnrichLayer-Credit-Cost": {
+                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
                   "Account has been suspended": {
                     "summary": "Account has been suspended",
                     "value": {
                       "code": 403,
                       "name": "Forbidden",
-                      "description": "Account has been suspended. Please email support@enrichlayer.com for more information."
+                      "description": "Account has been suspended. Please email support@enrichlayer.com for more information.",
+                      "reason": "account_suspended"
                     }
                   },
                   "Account has been deleted": {
@@ -8304,7 +8799,17 @@
                     "value": {
                       "code": 403,
                       "name": "Forbidden",
-                      "description": "This account has been deleted. For further assistance, please contact support@enrichlayer.com"
+                      "description": "This account has been deleted. For further assistance, please contact support@enrichlayer.com",
+                      "reason": "account_deleted"
+                    }
+                  },
+                  "No v3 access": {
+                    "summary": "No v3 access",
+                    "value": {
+                      "code": 403,
+                      "name": "Forbidden",
+                      "description": "v3 is in private beta. Contact support for access.",
+                      "reason": "v3_access_required"
                     }
                   }
                 }
@@ -8312,13 +8817,25 @@
             }
           },
           "429": {
-            "description": "Too Many Requests",
+            "description": "Too Many Requests\n\n`reason`: `rate_limit_exceeded` (the account sent too many requests).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
               }
             },
             "content": {
@@ -8329,19 +8846,29 @@
                 "example": {
                   "code": 429,
                   "name": "Too Many Requests",
-                  "description": "Rate limit exceeded. See https://enrichlayer.com/docs/guides/rate-limits"
+                  "description": "Rate limit exceeded. See https://enrichlayer.com/docs/guides/rate-limits",
+                  "reason": "rate_limit_exceeded"
                 }
               }
             }
           },
           "500": {
-            "description": "Internal Server Error",
+            "description": "Internal Server Error\n\n`reason`: `internal_error` (the request failed on our side).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -8352,19 +8879,29 @@
                 "example": {
                   "code": 500,
                   "name": "Internal Server Error",
-                  "description": "Failed to fetch data"
+                  "description": "Failed to fetch data",
+                  "reason": "internal_error"
                 }
               }
             }
           },
           "503": {
-            "description": "Service Unavailable",
+            "description": "Service Unavailable\n\n`reason`: `service_unavailable` (a service the request needs is temporarily unavailable).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -8375,7 +8912,8 @@
                 "example": {
                   "code": 503,
                   "name": "Service Unavailable",
-                  "description": "Billing service unavailable"
+                  "description": "Billing service unavailable",
+                  "reason": "service_unavailable"
                 }
               }
             }
@@ -8492,6 +9030,15 @@
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -8631,13 +9178,22 @@
             }
           },
           "400": {
-            "description": "Bad Request",
+            "description": "Bad Request\n\n`reason`: `validation_error` (a parameter or body field is missing or invalid).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -8648,36 +9204,14 @@
                 "example": {
                   "code": 400,
                   "name": "Bad Request",
-                  "description": "Provide full_name or first_name or last_name, and domain"
+                  "description": "Provide full_name or first_name or last_name, and domain",
+                  "reason": "validation_error"
                 }
               }
             }
           },
           "401": {
-            "description": "Unauthorized",
-            "headers": {
-              "X-Request-Id": {
-                "$ref": "#/components/headers/X-Request-Id"
-              },
-              "X-EnrichLayer-Credit-Cost": {
-                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                },
-                "example": {
-                  "code": 401,
-                  "name": "Unauthorized",
-                  "description": "Invalid API key"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
+            "description": "Unauthorized\n\n`reason`: `invalid_api_key` (the API key or sign-in token is missing, unknown, expired, no longer accepted or for another environment), `v3_api_key_required` (the endpoint takes only a v3 API key).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
@@ -8692,12 +9226,60 @@
                   "$ref": "#/components/schemas/Error"
                 },
                 "examples": {
+                  "Invalid API key": {
+                    "summary": "Invalid API key",
+                    "value": {
+                      "code": 401,
+                      "name": "Unauthorized",
+                      "description": "Invalid API key",
+                      "reason": "invalid_api_key"
+                    }
+                  },
+                  "v3 API key required": {
+                    "summary": "v3 API key required",
+                    "value": {
+                      "code": 401,
+                      "name": "Unauthorized",
+                      "description": "This endpoint needs a v3 API key (el_v3_…). v3 is in private beta. Contact support for access.",
+                      "reason": "v3_api_key_required"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden\n\n`reason`: `account_suspended` (the account is suspended), `account_deleted` (the account is deleted), `v3_access_required` (the account has no access to the v3 API), `insufficient_credits` (the account has too few credits for the request), `auto_topup_limit_reached` (the account has too few credits, and another auto top-up would pass its limit).",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-EnrichLayer-Credit-Cost": {
+                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
                   "Account has been suspended": {
                     "summary": "Account has been suspended",
                     "value": {
                       "code": 403,
                       "name": "Forbidden",
-                      "description": "Account has been suspended. Please email support@enrichlayer.com for more information."
+                      "description": "Account has been suspended. Please email support@enrichlayer.com for more information.",
+                      "reason": "account_suspended"
                     }
                   },
                   "Account has been deleted": {
@@ -8705,7 +9287,17 @@
                     "value": {
                       "code": 403,
                       "name": "Forbidden",
-                      "description": "This account has been deleted. For further assistance, please contact support@enrichlayer.com"
+                      "description": "This account has been deleted. For further assistance, please contact support@enrichlayer.com",
+                      "reason": "account_deleted"
+                    }
+                  },
+                  "No v3 access": {
+                    "summary": "No v3 access",
+                    "value": {
+                      "code": 403,
+                      "name": "Forbidden",
+                      "description": "v3 is in private beta. Contact support for access.",
+                      "reason": "v3_access_required"
                     }
                   },
                   "Insufficient credits": {
@@ -8713,7 +9305,8 @@
                     "value": {
                       "code": 403,
                       "name": "Forbidden",
-                      "description": "Insufficient credits. You need 1 credits for this request. Please top-up your credits or modify your request."
+                      "description": "Insufficient credits. You need 1 credits for this request. Please top-up your credits or modify your request.",
+                      "reason": "insufficient_credits"
                     }
                   },
                   "Auto top-up limit reached": {
@@ -8721,7 +9314,8 @@
                     "value": {
                       "code": 403,
                       "name": "Forbidden",
-                      "description": "1000 of the 1000 auto top up limit has been made in the current period. Subsequent auto top ups would exceed the limit."
+                      "description": "1000 of the 1000 auto top up limit has been made in the current period. Subsequent auto top ups would exceed the limit.",
+                      "reason": "auto_topup_limit_reached"
                     }
                   }
                 }
@@ -8729,13 +9323,22 @@
             }
           },
           "404": {
-            "description": "Not Found",
+            "description": "Not Found\n\n`reason`: `person_not_found` (no data was found for this person).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -8746,19 +9349,32 @@
                 "example": {
                   "code": 404,
                   "name": "Not Found",
-                  "description": "Person not found"
+                  "description": "Person not found",
+                  "reason": "person_not_found"
                 }
               }
             }
           },
           "429": {
-            "description": "Too Many Requests",
+            "description": "Too Many Requests\n\n`reason`: `rate_limit_exceeded` (the account sent too many requests).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
               }
             },
             "content": {
@@ -8769,19 +9385,29 @@
                 "example": {
                   "code": 429,
                   "name": "Too Many Requests",
-                  "description": "Rate limit exceeded. See https://enrichlayer.com/docs/guides/rate-limits"
+                  "description": "Rate limit exceeded. See https://enrichlayer.com/docs/guides/rate-limits",
+                  "reason": "rate_limit_exceeded"
                 }
               }
             }
           },
           "500": {
-            "description": "Internal Server Error",
+            "description": "Internal Server Error\n\n`reason`: `internal_error` (the request failed on our side).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -8792,19 +9418,29 @@
                 "example": {
                   "code": 500,
                   "name": "Internal Server Error",
-                  "description": "Failed to fetch data"
+                  "description": "Failed to fetch data",
+                  "reason": "internal_error"
                 }
               }
             }
           },
           "503": {
-            "description": "Service Unavailable",
+            "description": "Service Unavailable\n\n`reason`: `service_unavailable` (a service the request needs is temporarily unavailable).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -8815,7 +9451,8 @@
                 "example": {
                   "code": 503,
                   "name": "Service Unavailable",
-                  "description": "Billing service unavailable"
+                  "description": "Billing service unavailable",
+                  "reason": "service_unavailable"
                 }
               }
             }
@@ -8853,6 +9490,15 @@
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -9157,13 +9803,22 @@
             }
           },
           "400": {
-            "description": "Bad Request",
+            "description": "Bad Request\n\n`reason`: `validation_error` (a parameter or body field is missing or invalid).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -9174,36 +9829,14 @@
                 "example": {
                   "code": 400,
                   "name": "Bad Request",
-                  "description": "Provide email parameter"
+                  "description": "Provide email parameter",
+                  "reason": "validation_error"
                 }
               }
             }
           },
           "401": {
-            "description": "Unauthorized",
-            "headers": {
-              "X-Request-Id": {
-                "$ref": "#/components/headers/X-Request-Id"
-              },
-              "X-EnrichLayer-Credit-Cost": {
-                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                },
-                "example": {
-                  "code": 401,
-                  "name": "Unauthorized",
-                  "description": "Invalid API key"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
+            "description": "Unauthorized\n\n`reason`: `invalid_api_key` (the API key or sign-in token is missing, unknown, expired, no longer accepted or for another environment), `v3_api_key_required` (the endpoint takes only a v3 API key).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
@@ -9218,12 +9851,60 @@
                   "$ref": "#/components/schemas/Error"
                 },
                 "examples": {
+                  "Invalid API key": {
+                    "summary": "Invalid API key",
+                    "value": {
+                      "code": 401,
+                      "name": "Unauthorized",
+                      "description": "Invalid API key",
+                      "reason": "invalid_api_key"
+                    }
+                  },
+                  "v3 API key required": {
+                    "summary": "v3 API key required",
+                    "value": {
+                      "code": 401,
+                      "name": "Unauthorized",
+                      "description": "This endpoint needs a v3 API key (el_v3_…). v3 is in private beta. Contact support for access.",
+                      "reason": "v3_api_key_required"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden\n\n`reason`: `account_suspended` (the account is suspended), `account_deleted` (the account is deleted), `v3_access_required` (the account has no access to the v3 API), `insufficient_credits` (the account has too few credits for the request), `auto_topup_limit_reached` (the account has too few credits, and another auto top-up would pass its limit).",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-EnrichLayer-Credit-Cost": {
+                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
                   "Account has been suspended": {
                     "summary": "Account has been suspended",
                     "value": {
                       "code": 403,
                       "name": "Forbidden",
-                      "description": "Account has been suspended. Please email support@enrichlayer.com for more information."
+                      "description": "Account has been suspended. Please email support@enrichlayer.com for more information.",
+                      "reason": "account_suspended"
                     }
                   },
                   "Account has been deleted": {
@@ -9231,7 +9912,17 @@
                     "value": {
                       "code": 403,
                       "name": "Forbidden",
-                      "description": "This account has been deleted. For further assistance, please contact support@enrichlayer.com"
+                      "description": "This account has been deleted. For further assistance, please contact support@enrichlayer.com",
+                      "reason": "account_deleted"
+                    }
+                  },
+                  "No v3 access": {
+                    "summary": "No v3 access",
+                    "value": {
+                      "code": 403,
+                      "name": "Forbidden",
+                      "description": "v3 is in private beta. Contact support for access.",
+                      "reason": "v3_access_required"
                     }
                   },
                   "Insufficient credits": {
@@ -9239,7 +9930,8 @@
                     "value": {
                       "code": 403,
                       "name": "Forbidden",
-                      "description": "Insufficient credits. You need 1 credits for this request. Please top-up your credits or modify your request."
+                      "description": "Insufficient credits. You need 1 credits for this request. Please top-up your credits or modify your request.",
+                      "reason": "insufficient_credits"
                     }
                   },
                   "Auto top-up limit reached": {
@@ -9247,7 +9939,8 @@
                     "value": {
                       "code": 403,
                       "name": "Forbidden",
-                      "description": "1000 of the 1000 auto top up limit has been made in the current period. Subsequent auto top ups would exceed the limit."
+                      "description": "1000 of the 1000 auto top up limit has been made in the current period. Subsequent auto top ups would exceed the limit.",
+                      "reason": "auto_topup_limit_reached"
                     }
                   }
                 }
@@ -9255,13 +9948,25 @@
             }
           },
           "429": {
-            "description": "Too Many Requests",
+            "description": "Too Many Requests\n\n`reason`: `rate_limit_exceeded` (the account sent too many requests).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
               }
             },
             "content": {
@@ -9272,19 +9977,29 @@
                 "example": {
                   "code": 429,
                   "name": "Too Many Requests",
-                  "description": "Rate limit exceeded. See https://enrichlayer.com/docs/guides/rate-limits"
+                  "description": "Rate limit exceeded. See https://enrichlayer.com/docs/guides/rate-limits",
+                  "reason": "rate_limit_exceeded"
                 }
               }
             }
           },
           "500": {
-            "description": "Internal Server Error",
+            "description": "Internal Server Error\n\n`reason`: `internal_error` (the request failed on our side).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -9295,19 +10010,29 @@
                 "example": {
                   "code": 500,
                   "name": "Internal Server Error",
-                  "description": "Failed to fetch data"
+                  "description": "Failed to fetch data",
+                  "reason": "internal_error"
                 }
               }
             }
           },
           "503": {
-            "description": "Service Unavailable",
+            "description": "Service Unavailable\n\n`reason`: `service_unavailable` (a service the request needs is temporarily unavailable).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -9318,7 +10043,8 @@
                 "example": {
                   "code": 503,
                   "name": "Service Unavailable",
-                  "description": "Billing service unavailable"
+                  "description": "Billing service unavailable",
+                  "reason": "service_unavailable"
                 }
               }
             }
@@ -9330,7 +10056,7 @@
       "post": {
         "operationId": "searchPersonV3",
         "summary": "Person Search Endpoint `BETA`",
-        "description": "**Beta.** This endpoint is new and may change, including its filters, response fields and billing, before it is marked stable.\n\nSearch people by typed filters and get a page of teasers: first name, masked last name, location and current roles. Pass a teaser personId to the Person Profile Endpoint for the full profile, or set `enrich` to get full profiles in the results.\n\n**Filters.** Separate fields are ANDed and every list matches any of its values. Text fields take a Boolean expression: words, \"quoted phrases\", parentheses, `OR` / `||`, `AND` / `&&` (also implied between words) and `NOT` / `-`. Operators work in any case and need a space on each side, while `-` goes right before its word: `CEO||CTO` is one word, and `not for profit` runs as NOT for AND profit. An operator with nothing to apply to, such as a lone `Or`, returns 400. Quote a word spelled like an operator to search it as a word, as in `\"not\" for profit` or the first name `\"Or\"`. Wildcards `*` and `?` work except at the start of a word. Any other quoted phrase on a name, title, company, school, degree, field of study, skill, interest, industry, specialty or group field matches the whole value. An expression is at most 2,000 characters. Unknown fields, empty values and expressions that do not parse return 400.\n\n**Paging.** For the next page, send the same request with `nextToken` from the previous response. pageSize may change between pages. A change to filters, exclude or enrich returns 410. Without enrich, a search pages through at most 10,000 results. A profile is never returned twice in one search.\n\n**Billing.** A search without enrich costs no credits, and each result uses one of the plan's free results (429 once they run out). With enrich, each enriched hit costs what GET /v3/person costs for the same include flags. A hit that costs no credits uses one free result instead, and is left out once they run out. A hit whose enrichment failed is free, is always returned, and uses no free result. With enrich, pageSize is at most 25, and the balance must cover a full page.",
+        "description": "**Beta.** This endpoint is new and may change, including its filters, response fields and billing, before it is marked stable.\n\nSearch people by typed filters and get a page of teasers: first name, masked last name, location and current roles. Pass a teaser personId to the Person Profile Endpoint for the full profile, or set `enrich` to get full profiles in the results.\n\n**Filters.** Separate fields are ANDed and every list matches any of its values. Text fields take a Boolean expression: words, \"quoted phrases\", parentheses, `OR` / `||`, `AND` / `&&` (also implied between words) and `NOT` / `-`. Operators work in any case and need a space on each side, while `-` goes right before its word and is ignored on its own: `CEO||CTO` is one word, and `not for profit` runs as NOT for AND profit. An operator with nothing to apply to, such as a lone `Or`, returns 400. Quote a word spelled like an operator to search it as a word, as in `\"not\" for profit` or the first name `\"Or\"`. Wildcards `*` and `?` work except at the start of a word or of any part of it. A hyphen splits a word, so `co-found*` needs `co` and a word that starts with `found`. Any other quoted phrase on a name, title, company, school, degree, field of study, skill, interest, industry, specialty or group field matches the whole value. An expression is at most 2,000 characters. Unknown fields, empty values and expressions that do not parse return 400. In filters and exclude, null counts as leaving the field out, and so does an object whose fields are all null.\n\n**Paging.** For the next page, send the same request with `nextToken` from the previous response. pageSize may change between pages. A change to filters, exclude or enrich returns 410. Without enrich, a search pages through at most 10,000 results. A profile is never returned twice in one search.\n\n**Billing.** A search without enrich costs no credits, and each result uses one of the plan's free results (429 once they run out). A search that returns no results (including pageSize 0) still uses one free result. With enrich, each enriched hit costs what GET /v3/person costs for the same include flags. A hit that costs no credits uses one free result instead, and is left out once they run out. A hit whose enrichment failed is free, is always returned, and uses no free result. With enrich, pageSize is at most 25, and the balance must cover a full page.",
         "tags": [
           "people"
         ],
@@ -9422,7 +10148,7 @@
                         "pattern": "\\S"
                       },
                       "languages": {
-                        "description": "Languages the person lists, any of them, as whole values, for example [\"English\", \"Spanish\"].",
+                        "description": "Languages the person lists, any of them, as whole values in any letter case, for example [\"English\", \"Spanish\"]. Common names in other languages match too, so Deutsch also finds German.",
                         "minItems": 1,
                         "maxItems": 1000,
                         "type": "array",
@@ -9468,6 +10194,7 @@
                             }
                           },
                           "region": {
+                            "description": "Regions, any of them, as whole names in any letter case. Common alternate names match too, so Bavaria also finds Bayern. With countryCode, the ISO 3166-2 code of a first-level region stands for that region in each listed country that has it, and nowhere else: TX or US-TX with US finds Texas. If no listed country has the code, it matches only as typed. Alternate names and codes do not cover the regions of every country yet, for example Indonesia, Saudi Arabia, Sweden, Germany (Berlin is stored under Brandenburg) and Poland (Warsaw is stored under Lesser Poland).",
                             "minItems": 1,
                             "maxItems": 1000,
                             "type": "array",
@@ -9478,6 +10205,7 @@
                             }
                           },
                           "city": {
+                            "description": "Cities, any of them, as whole names in any letter case. Common alternate names match too, so NYC also finds New York.",
                             "minItems": 1,
                             "maxItems": 1000,
                             "type": "array",
@@ -9497,11 +10225,13 @@
                         "properties": {
                           "min": {
                             "type": "integer",
-                            "minimum": 0
+                            "minimum": 0,
+                            "maximum": 2147483647
                           },
                           "max": {
                             "type": "integer",
-                            "minimum": 0
+                            "minimum": 0,
+                            "maximum": 2147483647
                           }
                         },
                         "additionalProperties": false
@@ -9603,9 +10333,9 @@
                                 }
                               },
                               "domain": {
-                                "description": "Company domains, any of them. Each also matches its www form, its registrable domain and any subdomain, so microsoft.com matches news.microsoft.com. No wildcards. At most 500.",
+                                "description": "Company domains, any of them. Each also matches its www form, its registrable domain and any subdomain, so microsoft.com matches news.microsoft.com. No wildcards. A public suffix alone, such as co.uk or github.io, returns 400. At most 100.",
                                 "minItems": 1,
-                                "maxItems": 500,
+                                "maxItems": 100,
                                 "type": "array",
                                 "items": {
                                   "type": "string"
@@ -9669,6 +10399,7 @@
                                     }
                                   },
                                   "region": {
+                                    "description": "Regions, any of them, as whole names in any letter case. Common alternate names match too, so Bavaria also finds Bayern. With countryCode, the ISO 3166-2 code of a first-level region stands for that region in each listed country that has it, and nowhere else: TX or US-TX with US finds Texas. If no listed country has the code, it matches only as typed. Alternate names and codes do not cover the regions of every country yet, for example Indonesia, Saudi Arabia, Sweden, Germany (Berlin is stored under Brandenburg) and Poland (Warsaw is stored under Lesser Poland).",
                                     "minItems": 1,
                                     "maxItems": 1000,
                                     "type": "array",
@@ -9679,6 +10410,7 @@
                                     }
                                   },
                                   "city": {
+                                    "description": "Cities, any of them, as whole names in any letter case. Common alternate names match too, so NYC also finds New York.",
                                     "minItems": 1,
                                     "maxItems": 1000,
                                     "type": "array",
@@ -9698,11 +10430,13 @@
                                 "properties": {
                                   "min": {
                                     "type": "integer",
-                                    "minimum": 0
+                                    "minimum": 0,
+                                    "maximum": 2147483647
                                   },
                                   "max": {
                                     "type": "integer",
-                                    "minimum": 0
+                                    "minimum": 0,
+                                    "maximum": 2147483647
                                   }
                                 },
                                 "additionalProperties": false
@@ -9714,11 +10448,13 @@
                                 "properties": {
                                   "min": {
                                     "type": "integer",
-                                    "minimum": 0
+                                    "minimum": 0,
+                                    "maximum": 2147483647
                                   },
                                   "max": {
                                     "type": "integer",
-                                    "minimum": 0
+                                    "minimum": 0,
+                                    "maximum": 2147483647
                                   }
                                 },
                                 "additionalProperties": false
@@ -9863,6 +10599,7 @@
                         "type": "object",
                         "properties": {
                           "countryCode": {
+                            "description": "Countries, any of them. Each one is left out whole.",
                             "minItems": 1,
                             "maxItems": 250,
                             "type": "array",
@@ -9872,6 +10609,7 @@
                             }
                           },
                           "region": {
+                            "description": "Regions, any of them, in any country, as whole names in any letter case. Common alternate names match too. To leave out one region, send its name without countryCode: Texas, not TX. A code for a region of a country in countryCode is ignored unless it is also a region name elsewhere, because that country is left out whole. Any other code matches only as typed. Coverage is incomplete for some countries, including Germany (Berlin is stored under Brandenburg) and Poland (Warsaw is stored under Lesser Poland).",
                             "minItems": 1,
                             "maxItems": 1000,
                             "type": "array",
@@ -9882,6 +10620,7 @@
                             }
                           },
                           "city": {
+                            "description": "Cities, any of them, as whole names in any letter case. Common alternate names match too, so NYC also finds New York.",
                             "minItems": 1,
                             "maxItems": 1000,
                             "type": "array",
@@ -9895,7 +10634,7 @@
                         "additionalProperties": false
                       },
                       "languages": {
-                        "description": "Leave out people who list any of these languages.",
+                        "description": "Leave out people who list any of these languages. Common names in other languages match too, so Deutsch also leaves out people who list German.",
                         "minItems": 1,
                         "maxItems": 1000,
                         "type": "array",
@@ -9948,9 +10687,9 @@
                                 }
                               },
                               "domain": {
-                                "description": "Company domains, any of them. Each also matches its www form, its registrable domain and any subdomain, so microsoft.com matches news.microsoft.com. No wildcards. At most 500.",
+                                "description": "Company domains, any of them. Each also matches its www form, its registrable domain and any subdomain, so microsoft.com matches news.microsoft.com. No wildcards. A public suffix alone, such as co.uk or github.io, returns 400. At most 100.",
                                 "minItems": 1,
-                                "maxItems": 500,
+                                "maxItems": 100,
                                 "type": "array",
                                 "items": {
                                   "type": "string"
@@ -9981,6 +10720,7 @@
                                 "type": "object",
                                 "properties": {
                                   "countryCode": {
+                                    "description": "Countries, any of them. Each one is left out whole.",
                                     "minItems": 1,
                                     "maxItems": 250,
                                     "type": "array",
@@ -9990,6 +10730,7 @@
                                     }
                                   },
                                   "region": {
+                                    "description": "Regions, any of them, in any country, as whole names in any letter case. Common alternate names match too. To leave out one region, send its name without countryCode: Texas, not TX. A code for a region of a country in countryCode is ignored unless it is also a region name elsewhere, because that country is left out whole. Any other code matches only as typed. Coverage is incomplete for some countries, including Germany (Berlin is stored under Brandenburg) and Poland (Warsaw is stored under Lesser Poland).",
                                     "minItems": 1,
                                     "maxItems": 1000,
                                     "type": "array",
@@ -10000,6 +10741,7 @@
                                     }
                                   },
                                   "city": {
+                                    "description": "Cities, any of them, as whole names in any letter case. Common alternate names match too, so NYC also finds New York.",
                                     "minItems": 1,
                                     "maxItems": 1000,
                                     "type": "array",
@@ -10046,7 +10788,7 @@
                     "additionalProperties": false
                   },
                   "pageSize": {
-                    "description": "Results per page. With enrich, at most 25. 0 returns only the count, and is not allowed with enrich or nextToken.",
+                    "description": "Results per page. With enrich, at most 25. 0 returns only the count, uses one free result, and is not allowed with enrich or nextToken.",
                     "default": 10,
                     "type": "integer",
                     "minimum": 0,
@@ -10130,6 +10872,15 @@
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               },
               "X-EnrichLayer-Free-Results-Limit": {
                 "$ref": "#/components/headers/X-EnrichLayer-Free-Results-Limit"
@@ -10298,7 +11049,7 @@
                             ]
                           },
                           "enrichmentStatus": {
-                            "description": "Only with enrich. enriched: the full profile is returned. It is billed like GET /v3/person, which charges nothing for a profile with no experience or no education. unavailable: no stored profile (not found or private) or its enrichment failed, and no credits are charged.",
+                            "description": "Only with enrich. enriched: the full profile is returned and billed like GET /v3/person. unavailable: no stored profile (not found or private) or its enrichment failed, and no credits are charged.",
                             "type": "string",
                             "enum": [
                               "enriched",
@@ -12961,13 +13712,22 @@
             }
           },
           "400": {
-            "description": "Bad Request",
+            "description": "Bad Request\n\n`reason`: `validation_error` (a parameter or body field is missing or invalid), `expression_parse_error` (a Boolean expression could not be parsed), `query_too_large` (the search has too many or too long filter values to run), `enrich_required` (the search uses a filter that is only allowed with enrich), `invalid_next_token` (nextToken did not come from a search response).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -12981,7 +13741,8 @@
                     "value": {
                       "code": 400,
                       "name": "Bad Request",
-                      "description": "filters is required."
+                      "description": "filters is required.",
+                      "reason": "validation_error"
                     }
                   },
                   "Unknown field": {
@@ -12989,7 +13750,8 @@
                     "value": {
                       "code": 400,
                       "name": "Bad Request",
-                      "description": "filters.currentRole.titel is not a known field."
+                      "description": "filters.currentRole.titel is not a known field.",
+                      "reason": "validation_error"
                     }
                   },
                   "Invalid expression": {
@@ -12997,7 +13759,8 @@
                     "value": {
                       "code": 400,
                       "name": "Bad Request",
-                      "description": "filters.headline could not be parsed: unbalanced parenthesis."
+                      "description": "filters.headline could not be parsed: unbalanced parenthesis.",
+                      "reason": "expression_parse_error"
                     }
                   },
                   "Search too large": {
@@ -13005,7 +13768,26 @@
                     "value": {
                       "code": 400,
                       "name": "Bad Request",
-                      "description": "The search is too large. Use fewer filter values or shorter expressions."
+                      "description": "The search is too large. Use fewer filter values or shorter expressions.",
+                      "reason": "query_too_large"
+                    }
+                  },
+                  "Filter needs enrich": {
+                    "summary": "Filter needs enrich",
+                    "value": {
+                      "code": 400,
+                      "name": "Bad Request",
+                      "description": "filters.profileUrl requires enrich.",
+                      "reason": "enrich_required"
+                    }
+                  },
+                  "Invalid nextToken": {
+                    "summary": "Invalid nextToken",
+                    "value": {
+                      "code": 400,
+                      "name": "Bad Request",
+                      "description": "nextToken is invalid.",
+                      "reason": "invalid_next_token"
                     }
                   },
                   "Not JSON": {
@@ -13013,7 +13795,8 @@
                     "value": {
                       "code": 400,
                       "name": "Bad Request",
-                      "description": "Request body must be JSON sent with Content-Type: application/json."
+                      "description": "Request body must be JSON sent with Content-Type: application/json.",
+                      "reason": "validation_error"
                     }
                   }
                 }
@@ -13021,30 +13804,7 @@
             }
           },
           "401": {
-            "description": "Unauthorized",
-            "headers": {
-              "X-Request-Id": {
-                "$ref": "#/components/headers/X-Request-Id"
-              },
-              "X-EnrichLayer-Credit-Cost": {
-                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                },
-                "example": {
-                  "code": 401,
-                  "name": "Unauthorized",
-                  "description": "Invalid API key"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
+            "description": "Unauthorized\n\n`reason`: `invalid_api_key` (the API key or sign-in token is missing, unknown, expired, no longer accepted or for another environment), `v3_api_key_required` (the endpoint takes only a v3 API key).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
@@ -13059,12 +13819,60 @@
                   "$ref": "#/components/schemas/Error"
                 },
                 "examples": {
+                  "Invalid API key": {
+                    "summary": "Invalid API key",
+                    "value": {
+                      "code": 401,
+                      "name": "Unauthorized",
+                      "description": "Invalid API key",
+                      "reason": "invalid_api_key"
+                    }
+                  },
+                  "v3 API key required": {
+                    "summary": "v3 API key required",
+                    "value": {
+                      "code": 401,
+                      "name": "Unauthorized",
+                      "description": "This endpoint needs a v3 API key (el_v3_…). v3 is in private beta. Contact support for access.",
+                      "reason": "v3_api_key_required"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden\n\n`reason`: `account_suspended` (the account is suspended), `account_deleted` (the account is deleted), `v3_access_required` (the account has no access to the v3 API), `insufficient_credits` (the account has too few credits for the request), `auto_topup_limit_reached` (the account has too few credits, and another auto top-up would pass its limit).",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-EnrichLayer-Credit-Cost": {
+                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
                   "Account has been suspended": {
                     "summary": "Account has been suspended",
                     "value": {
                       "code": 403,
                       "name": "Forbidden",
-                      "description": "Account has been suspended. Please email support@enrichlayer.com for more information."
+                      "description": "Account has been suspended. Please email support@enrichlayer.com for more information.",
+                      "reason": "account_suspended"
                     }
                   },
                   "Account has been deleted": {
@@ -13072,7 +13880,17 @@
                     "value": {
                       "code": 403,
                       "name": "Forbidden",
-                      "description": "This account has been deleted. For further assistance, please contact support@enrichlayer.com"
+                      "description": "This account has been deleted. For further assistance, please contact support@enrichlayer.com",
+                      "reason": "account_deleted"
+                    }
+                  },
+                  "No v3 access": {
+                    "summary": "No v3 access",
+                    "value": {
+                      "code": 403,
+                      "name": "Forbidden",
+                      "description": "v3 is in private beta. Contact support for access.",
+                      "reason": "v3_access_required"
                     }
                   },
                   "Insufficient credits": {
@@ -13080,7 +13898,8 @@
                     "value": {
                       "code": 403,
                       "name": "Forbidden",
-                      "description": "Insufficient credits. You need 1 credits for this request. Please top-up your credits or modify your request."
+                      "description": "Insufficient credits. You need 1 credits for this request. Please top-up your credits or modify your request.",
+                      "reason": "insufficient_credits"
                     }
                   },
                   "Auto top-up limit reached": {
@@ -13088,7 +13907,8 @@
                     "value": {
                       "code": 403,
                       "name": "Forbidden",
-                      "description": "1000 of the 1000 auto top up limit has been made in the current period. Subsequent auto top ups would exceed the limit."
+                      "description": "1000 of the 1000 auto top up limit has been made in the current period. Subsequent auto top ups would exceed the limit.",
+                      "reason": "auto_topup_limit_reached"
                     }
                   }
                 }
@@ -13096,13 +13916,22 @@
             }
           },
           "410": {
-            "description": "filters, exclude or enrich changed between pages. Restart without nextToken.",
+            "description": "filters, exclude or enrich changed between pages. Restart without nextToken.\n\n`reason`: `next_token_expired` (the search changed since nextToken was issued).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -13113,19 +13942,29 @@
                 "example": {
                   "code": 410,
                   "name": "Gone",
-                  "description": "Search expired. Restart without nextToken."
+                  "description": "Search expired. Restart without nextToken.",
+                  "reason": "next_token_expired"
                 }
               }
             }
           },
           "413": {
-            "description": "The request body is over 2MB.",
+            "description": "The request body is over 2MB.\n\n`reason`: `payload_too_large` (the request body is too large).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -13136,19 +13975,29 @@
                 "example": {
                   "code": 413,
                   "name": "Payload Too Large",
-                  "description": "Request body is too large."
+                  "description": "Request body is too large.",
+                  "reason": "payload_too_large"
                 }
               }
             }
           },
           "415": {
-            "description": "The request body is not UTF-8, or is compressed other than with gzip, deflate or br.",
+            "description": "The request body is not UTF-8, or is compressed other than with gzip, deflate or br.\n\n`reason`: `unsupported_media_type` (the charset or encoding of the request body is not supported).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -13159,19 +14008,29 @@
                 "example": {
                   "code": 415,
                   "name": "Unsupported Media Type",
-                  "description": "Request body must be UTF-8 JSON."
+                  "description": "Request body must be UTF-8 JSON.",
+                  "reason": "unsupported_media_type"
                 }
               }
             }
           },
           "429": {
-            "description": "Too Many Requests",
+            "description": "Too Many Requests\n\n`reason`: `rate_limit_exceeded` (the account sent too many requests), `free_quota_exceeded` (the free search results are used up).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               },
               "Retry-After": {
                 "$ref": "#/components/headers/Retry-After"
@@ -13197,7 +14056,8 @@
                     "value": {
                       "code": 429,
                       "name": "Too Many Requests",
-                      "description": "Rate limit exceeded. See https://enrichlayer.com/docs/guides/rate-limits"
+                      "description": "Rate limit exceeded. See https://enrichlayer.com/docs/guides/rate-limits",
+                      "reason": "rate_limit_exceeded"
                     }
                   },
                   "Free results used up": {
@@ -13205,7 +14065,8 @@
                     "value": {
                       "code": 429,
                       "name": "Too Many Requests",
-                      "description": "Free search results used up. They reset in 1209600 seconds. Searches with enrich still work."
+                      "description": "Free search results used up. They reset in 1209600 seconds. Searches with enrich still work.",
+                      "reason": "free_quota_exceeded"
                     }
                   }
                 }
@@ -13213,13 +14074,22 @@
             }
           },
           "500": {
-            "description": "Internal Server Error",
+            "description": "Internal Server Error\n\n`reason`: `internal_error` (the request failed on our side).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -13230,13 +14100,198 @@
                 "example": {
                   "code": 500,
                   "name": "Internal Server Error",
-                  "description": "Failed to fetch data"
+                  "description": "Failed to fetch data",
+                  "reason": "internal_error"
                 }
               }
             }
           },
           "503": {
-            "description": "Service Unavailable",
+            "description": "Service Unavailable\n\n`reason`: `service_unavailable` (a service the request needs is temporarily unavailable).",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-EnrichLayer-Credit-Cost": {
+                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": 503,
+                  "name": "Service Unavailable",
+                  "description": "A required dependency is temporarily unavailable.",
+                  "reason": "service_unavailable"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v3/limits": {
+      "get": {
+        "operationId": "getLimitsV3",
+        "summary": "Limits Endpoint",
+        "description": "Get the rate limits of your account, how much of them is left, and your credit balance. Call it before a bulk run to choose how fast to send requests. Calls to this endpoint do not count against any rate limit. The credit balance can lag behind your latest requests by a few seconds to a few minutes, because credits are deducted in batches.",
+        "tags": [
+          "account"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-EnrichLayer-Credit-Cost": {
+                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "requests": {
+                      "description": "The rate limit shared by every endpoint except Person Search. `null` if the account has no limit.",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "requestsPerMinute": {
+                              "description": "Requests per minute you can keep up for the whole window without being rate limited.",
+                              "type": "number"
+                            },
+                            "limit": {
+                              "description": "Requests allowed in one window.",
+                              "type": "integer"
+                            },
+                            "remaining": {
+                              "description": "Requests left in the current window.",
+                              "type": "integer"
+                            },
+                            "reset": {
+                              "description": "When the current window ends and the count starts again, in epoch seconds.",
+                              "type": "integer"
+                            },
+                            "windowSeconds": {
+                              "description": "Length of the window, in seconds.",
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "requestsPerMinute",
+                            "limit",
+                            "remaining",
+                            "reset",
+                            "windowSeconds"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "personSearch": {
+                      "description": "The rate limit of the Person Search Endpoint. `null` if the account has no limit.",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "requestsPerMinute": {
+                              "description": "Requests per minute you can keep up for the whole window without being rate limited.",
+                              "type": "number"
+                            },
+                            "limit": {
+                              "description": "Requests allowed in one window.",
+                              "type": "integer"
+                            },
+                            "remaining": {
+                              "description": "Requests left in the current window.",
+                              "type": "integer"
+                            },
+                            "reset": {
+                              "description": "When the current window ends and the count starts again, in epoch seconds.",
+                              "type": "integer"
+                            },
+                            "windowSeconds": {
+                              "description": "Length of the window, in seconds.",
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "requestsPerMinute",
+                            "limit",
+                            "remaining",
+                            "reset",
+                            "windowSeconds"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "creditBalance": {
+                      "description": "Credits the account has left, from top-ups and from its subscription.",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "requests",
+                    "personSearch",
+                    "creditBalance"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "requests": {
+                    "requestsPerMinute": 300,
+                    "limit": 1500,
+                    "remaining": 1487,
+                    "reset": 1798000200,
+                    "windowSeconds": 300
+                  },
+                  "personSearch": {
+                    "requestsPerMinute": 20,
+                    "limit": 20,
+                    "remaining": 20,
+                    "reset": 1798000020,
+                    "windowSeconds": 60
+                  },
+                  "creditBalance": 1200
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized\n\n`reason`: `invalid_api_key` (the API key or sign-in token is missing, unknown, expired, no longer accepted or for another environment), `v3_api_key_required` (the endpoint takes only a v3 API key).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
@@ -13250,10 +14305,114 @@
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 },
+                "examples": {
+                  "Invalid API key": {
+                    "summary": "Invalid API key",
+                    "value": {
+                      "code": 401,
+                      "name": "Unauthorized",
+                      "description": "Invalid API key",
+                      "reason": "invalid_api_key"
+                    }
+                  },
+                  "v3 API key required": {
+                    "summary": "v3 API key required",
+                    "value": {
+                      "code": 401,
+                      "name": "Unauthorized",
+                      "description": "This endpoint needs a v3 API key (el_v3_…). v3 is in private beta. Contact support for access.",
+                      "reason": "v3_api_key_required"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden\n\n`reason`: `account_suspended` (the account is suspended), `account_deleted` (the account is deleted), `v3_access_required` (the account has no access to the v3 API).",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-EnrichLayer-Credit-Cost": {
+                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Account has been suspended": {
+                    "summary": "Account has been suspended",
+                    "value": {
+                      "code": 403,
+                      "name": "Forbidden",
+                      "description": "Account has been suspended. Please email support@enrichlayer.com for more information.",
+                      "reason": "account_suspended"
+                    }
+                  },
+                  "Account has been deleted": {
+                    "summary": "Account has been deleted",
+                    "value": {
+                      "code": 403,
+                      "name": "Forbidden",
+                      "description": "This account has been deleted. For further assistance, please contact support@enrichlayer.com",
+                      "reason": "account_deleted"
+                    }
+                  },
+                  "No v3 access": {
+                    "summary": "No v3 access",
+                    "value": {
+                      "code": 403,
+                      "name": "Forbidden",
+                      "description": "v3 is in private beta. Contact support for access.",
+                      "reason": "v3_access_required"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable\n\n`reason`: `service_unavailable` (a service the request needs is temporarily unavailable).",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-EnrichLayer-Credit-Cost": {
+                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
                 "example": {
                   "code": 503,
                   "name": "Service Unavailable",
-                  "description": "A required dependency is temporarily unavailable."
+                  "description": "Billing service unavailable",
+                  "reason": "service_unavailable"
                 }
               }
             }
@@ -13279,6 +14438,15 @@
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -13303,30 +14471,7 @@
             }
           },
           "401": {
-            "description": "Unauthorized",
-            "headers": {
-              "X-Request-Id": {
-                "$ref": "#/components/headers/X-Request-Id"
-              },
-              "X-EnrichLayer-Credit-Cost": {
-                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                },
-                "example": {
-                  "code": 401,
-                  "name": "Unauthorized",
-                  "description": "Invalid API key"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
+            "description": "Unauthorized\n\n`reason`: `invalid_api_key` (the API key or sign-in token is missing, unknown, expired, no longer accepted or for another environment), `v3_api_key_required` (the endpoint takes only a v3 API key).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
@@ -13341,12 +14486,60 @@
                   "$ref": "#/components/schemas/Error"
                 },
                 "examples": {
+                  "Invalid API key": {
+                    "summary": "Invalid API key",
+                    "value": {
+                      "code": 401,
+                      "name": "Unauthorized",
+                      "description": "Invalid API key",
+                      "reason": "invalid_api_key"
+                    }
+                  },
+                  "v3 API key required": {
+                    "summary": "v3 API key required",
+                    "value": {
+                      "code": 401,
+                      "name": "Unauthorized",
+                      "description": "This endpoint needs a v3 API key (el_v3_…). v3 is in private beta. Contact support for access.",
+                      "reason": "v3_api_key_required"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden\n\n`reason`: `account_suspended` (the account is suspended), `account_deleted` (the account is deleted), `v3_access_required` (the account has no access to the v3 API).",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-EnrichLayer-Credit-Cost": {
+                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
                   "Account has been suspended": {
                     "summary": "Account has been suspended",
                     "value": {
                       "code": 403,
                       "name": "Forbidden",
-                      "description": "Account has been suspended. Please email support@enrichlayer.com for more information."
+                      "description": "Account has been suspended. Please email support@enrichlayer.com for more information.",
+                      "reason": "account_suspended"
                     }
                   },
                   "Account has been deleted": {
@@ -13354,7 +14547,17 @@
                     "value": {
                       "code": 403,
                       "name": "Forbidden",
-                      "description": "This account has been deleted. For further assistance, please contact support@enrichlayer.com"
+                      "description": "This account has been deleted. For further assistance, please contact support@enrichlayer.com",
+                      "reason": "account_deleted"
+                    }
+                  },
+                  "No v3 access": {
+                    "summary": "No v3 access",
+                    "value": {
+                      "code": 403,
+                      "name": "Forbidden",
+                      "description": "v3 is in private beta. Contact support for access.",
+                      "reason": "v3_access_required"
                     }
                   }
                 }
@@ -13362,13 +14565,25 @@
             }
           },
           "429": {
-            "description": "Too Many Requests",
+            "description": "Too Many Requests\n\n`reason`: `rate_limit_exceeded` (the account sent too many requests).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
               }
             },
             "content": {
@@ -13379,19 +14594,29 @@
                 "example": {
                   "code": 429,
                   "name": "Too Many Requests",
-                  "description": "Rate limit exceeded. See https://enrichlayer.com/docs/guides/rate-limits"
+                  "description": "Rate limit exceeded. See https://enrichlayer.com/docs/guides/rate-limits",
+                  "reason": "rate_limit_exceeded"
                 }
               }
             }
           },
           "503": {
-            "description": "Service Unavailable",
+            "description": "Service Unavailable\n\n`reason`: `service_unavailable` (a service the request needs is temporarily unavailable).",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
               },
               "X-EnrichLayer-Credit-Cost": {
                 "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             },
             "content": {
@@ -13402,7 +14627,8 @@
                 "example": {
                   "code": 503,
                   "name": "Service Unavailable",
-                  "description": "Billing service unavailable"
+                  "description": "Billing service unavailable",
+                  "reason": "service_unavailable"
                 }
               }
             }
@@ -13435,6 +14661,10 @@
           "description": {
             "type": "string",
             "description": "Human-readable detail."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Stable machine-readable reason, to branch on instead of `description`. Each error response lists its own. New ones can be added, and an error can come without one: fall back to `code`."
           }
         },
         "required": [
@@ -13459,6 +14689,10 @@
             "type": "string",
             "description": "Human-readable detail."
           },
+          "reason": {
+            "type": "string",
+            "description": "Stable machine-readable reason, to branch on instead of `description`. Each error response lists its own. New ones can be added, and an error can come without one: fall back to `code`."
+          },
           "cachedProfileAgeSeconds": {
             "type": "integer",
             "description": "Age of the freshest cached profile available, in seconds."
@@ -13474,7 +14708,7 @@
     },
     "headers": {
       "Retry-After": {
-        "description": "Seconds until the free-results allowance resets. Sent only when the free results are used up.",
+        "description": "Whole seconds to wait before the next request. After a rate limit this is usually up to 5 minutes. Once the free search results are used up, it is the time until they reset, which can be days.",
         "schema": {
           "type": "integer",
           "minimum": 0
@@ -13490,6 +14724,27 @@
         "description": "Total credits charged for this API call.",
         "schema": {
           "type": "integer"
+        }
+      },
+      "X-RateLimit-Limit": {
+        "description": "Requests your account may send in one window. The window is 5 minutes for most accounts, 1 minute for Person Search; `GET /v3/limits` returns its length. Left out if the account has no rate limit, or if the request was answered before it was counted, for example because a parameter was invalid.",
+        "schema": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "X-RateLimit-Remaining": {
+        "description": "Requests left in the window this request was counted in, after this request. A slow request can be answered after that window has ended.",
+        "schema": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "X-RateLimit-Reset": {
+        "description": "When the window this request was counted in ends and the count starts again, in epoch seconds. It can already have passed if the request was slow. If a 429 has `Retry-After`, wait that long instead: once the free search results are used up, it is much longer.",
+        "schema": {
+          "type": "integer",
+          "minimum": 0
         }
       },
       "X-EnrichLayer-Free-Results-Limit": {
