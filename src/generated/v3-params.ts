@@ -27,7 +27,8 @@ export const v3Params = {
     {"name":"careerInsight","required":false,"type":"string","enum":["exclude","include"],"default":"exclude","description":"Include seniority and the skills listed on the profile, returned in the `careerInsight` section."},
     {"name":"developerProfile","required":false,"type":"string","enum":["exclude","include"],"default":"exclude","description":"Include the GitHub developer profile data, returned in the `developerProfile` section."},
     {"name":"activities","required":false,"type":"string","enum":["exclude","include"],"default":"exclude","description":"Include up to 100 of the most recent posts from the person page, newest first with undated posts last, returned in the `activities` section."},
-    {"name":"maxAgeSeconds","required":false,"type":"integer","minimum":0,"default":2592000,"description":"Maximum acceptable age of cached data, in seconds."},
+    {"name":"allowPaidRefresh","required":false,"type":"string","enum":["true","false"],"default":"false","description":"Allow a paid live refresh when maxAgeSeconds asks for fresher data than our freshness promise. Charged only when the refresh succeeds. Use it only when you need fresher data and accept that the call costs more."},
+    {"name":"maxAgeSeconds","required":false,"type":"integer","minimum":0,"description":"Maximum acceptable age of cached data, in seconds."},
   ],
   "/v3/company": [
     {"name":"url","required":false,"type":"string","description":"Company or showcase page URL to look up. Provide either `url` or `domain`, not both."},

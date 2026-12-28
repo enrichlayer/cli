@@ -38,7 +38,7 @@ A key on the command line stays in the shell history and is visible in the list 
 
 | Command | Endpoint | Flags |
 |---|---|---|
-| `person` | `GET /v3/person` | exactly one of `--profile`, `--email`, `--twitter`, `--facebook`, `--github`, `--person-id`; sections `--social-link`, `--phone-number`, `--personal-email`, `--work-email`, `--career-insight`, `--developer-profile`, `--activities`; `--max-age-seconds` |
+| `person` | `GET /v3/person` | exactly one of `--profile`, `--email`, `--twitter`, `--facebook`, `--github`, `--person-id`; sections `--social-link`, `--phone-number`, `--personal-email`, `--work-email`, `--career-insight`, `--developer-profile`, `--activities`; `--max-age-seconds`, `--allow-paid-refresh` |
 | `person-search` | `POST /v3/person/search` | `--body` (required: a JSON file, or `-` for stdin); `--page-size` (0–100), `--next-token` |
 | `company` | `GET /v3/company` | exactly one of `--url`, `--domain`; sections `--funding`, `--exits`, `--acquisitions`, `--extra`, `--activities`; `--max-age-seconds` |
 | `company-posts` | `GET /v3/company/posts` | `--url` (required); `--page` (from 1), `--page-size` (1–100) |
@@ -49,9 +49,11 @@ A key on the command line stays in the shell history and is visible in the list 
 | `credit-balance` | `GET /v3/credit-balance` | none |
 | `limits` | `GET /v3/limits` | none |
 
-Every flag is the API parameter in words joined by hyphens: `maxAgeSeconds` is `--max-age-seconds`, `full_name` is `--full-name`. A section flag takes no value: `--work-email` sends `workEmail=include`, and without it the API leaves the section out. `enrichlayer-v3 <command> --help` describes every flag.
+Every flag is the API parameter in words joined by hyphens: `maxAgeSeconds` is `--max-age-seconds`, `full_name` is `--full-name`. A section flag takes no value: `--work-email` sends `workEmail=include`, and without it the API leaves the section out. `--allow-paid-refresh` takes no value either: it sends `allowPaidRefresh=true`. `enrichlayer-v3 <command> --help` describes every flag.
 
 The commands and flags follow v3 API 0.8.0.
+
+`person --allow-paid-refresh` allows a live lookup that costs more, when `--max-age-seconds` asks for fresher data than the copy we keep; see [Long calls](#long-calls). `company` does not have this flag.
 
 v3 API 0.8.0 added two things. `company --domain` looks a company up by its website domain in place of `--url`; a domain no company is known for is a free 404. `limits` prints the rate limits of the account, how much of each is left and the credit balance; the call is free and does not count against any limit.
 
@@ -109,7 +111,7 @@ enrichlayer-v3 person --profile williamhgates --format csv --fields fullName,hea
 
 ## Person search
 
-`person-search` searches people by filters and prints a page of teasers: `personId`, `firstName`, `lastNameMasked` (the last name with letters hidden, like `D***e`), `location` and `currentRoles`. It is a beta endpoint and may change. The request is a JSON object, read from the file given to `--body`, or from stdin with `--body -`. It needs `filters`, an object with at least one field; `exclude`, `pageSize`, `nextToken` and `enrich` are optional. The API checks everything inside the body, and answers a mistake with a 400 that names the field (exit code 2, no charge).
+`person-search` searches people by filters and prints a page of teasers: `personId`, `firstName`, `lastNameMasked` (the last name with letters hidden, like `D***e`), `location` and `currentRoles`. The request is a JSON object, read from the file given to `--body`, or from stdin with `--body -`. It needs `filters`, an object with at least one field; `exclude`, `pageSize`, `nextToken` and `enrich` are optional. The API checks everything inside the body, and answers a mistake with a 400 that names the field (exit code 2, no charge).
 
 ```sh
 cat > search.json <<'JSON'
@@ -146,11 +148,11 @@ enrichlayer-v3 person --person-id "$PERSON_ID"
 
 ## Batch input
 
-`--input <file>` runs a command once for every line of a file; `--input -` reads the lines from stdin. It works with every command except `person-search`, `credit-balance` and `limits`, which stop with exit code 2. Every line is one JSON object, with the API parameter names as keys, as the flags are written without the hyphens (`profile`, `workEmail`, `maxAgeSeconds`, `full_name`). A section takes `"include"` or `true`.
+`--input <file>` runs a command once for every line of a file; `--input -` reads the lines from stdin. It works with every command except `person-search`, `credit-balance` and `limits`, which stop with exit code 2. Every line is one JSON object, with the API parameter names as keys, as the flags are written without the hyphens (`profile`, `workEmail`, `maxAgeSeconds`, `full_name`). A section takes `"include"` or `true`. `allowPaidRefresh` takes `true`, `"true"` or `"false"`; `"false"` turns it off for a line when the command has `--allow-paid-refresh`.
 
 ```jsonl
 {"profile": "williamhgates"}
-{"profile": "https://www.linkedin.com/in/satyanadella/", "workEmail": "include", "maxAgeSeconds": 86400}
+{"profile": "https://www.linkedin.com/in/satyanadella/", "workEmail": "include", "maxAgeSeconds": 2592000}
 {"email": "jane@example.com"}
 ```
 
@@ -287,7 +289,17 @@ echo '{"filters":{"location":{"countryCode":["GH"]}},"pageSize":5}' | enrichlaye
 
 ## Long calls
 
-`person` and `company` answer from a cached copy no older than `--max-age-seconds` (30 days by default), usually within seconds. A small value starts a live lookup, which is slower, costs more and can take up to 5 minutes. In a terminal, a line on stderr shows how long the call has been waiting.
+`person` and `company` usually answer from a stored copy within seconds. A live lookup is slower and can take up to 5 minutes.
+
+For `person`, leave out `--max-age-seconds` unless you need fresher data: we keep profiles within 90 days for people in the US and 180 days for everyone else, at no extra cost. If our copy is within that promise but older than `--max-age-seconds`, the call fails with a free 409 (exit code 5) that tells the age of the copy. With `--allow-paid-refresh` it does a live lookup instead, which costs more; the extra cost is charged only when the lookup succeeds.
+
+```sh
+enrichlayer-v3 person --profile williamhgates --max-age-seconds 604800 --allow-paid-refresh
+```
+
+`company` answers from a cached copy no older than `--max-age-seconds` (30 days by default). A small value starts a live lookup, which costs more.
+
+In a terminal, a line on stderr shows how long the call has been waiting.
 
 Ctrl-C stops waiting and exits with 130. The CLI stops waiting by itself after about 5 minutes and exits with 6. In both cases the call may still be charged: to get the copy that was saved in the meantime, run the same command without `--max-age-seconds` instead of repeating a live lookup.
 

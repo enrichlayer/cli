@@ -254,12 +254,25 @@
             }
           },
           {
+            "name": "allowPaidRefresh",
+            "in": "query",
+            "required": false,
+            "description": "Allow a paid live refresh when maxAgeSeconds asks for fresher data than our freshness promise. Charged only when the refresh succeeds.",
+            "schema": {
+              "default": "false",
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
             "name": "maxAgeSeconds",
             "in": "query",
             "required": false,
             "description": "Maximum acceptable age of cached data, in seconds.",
             "schema": {
-              "default": 2592000,
               "type": "integer",
               "minimum": 0
             }

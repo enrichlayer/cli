@@ -9,11 +9,11 @@ const FROM_ENV = { keySource: "ENRICHLAYER_API_KEY", hasMaxAgeSeconds: true };
 const SAVED_COPY =
   "The call may still be charged. To get the copy that was saved in the meantime, run the same command without --max-age-seconds; do not repeat a live lookup right away.";
 
-async function failureFor(reply, { context = FROM_ENV, baseUrl, credentials } = {}) {
+async function failureFor(reply, { context = FROM_ENV, baseUrl, credentials, path = "/v3/person" } = {}) {
   const api = await startApi(() => reply);
   try {
     const callV3 = testClient(baseUrl ?? api.url, credentials ? { credentials } : {});
-    await callV3({ path: "/v3/person", params: { profile: "jane" } });
+    await callV3({ path, params: { profile: "jane" } });
   } catch (error) {
     return describeFailure(error, context);
   } finally {
@@ -90,12 +90,40 @@ test("404 is not found", async () => {
   });
 });
 
-test("409 with the age of the cached copy tells which --max-age-seconds accepts it", async () => {
+test("409 of a person with the age of the stored copy tells how to accept it and how to pay for a live lookup", async () => {
+  const failure = await failureFor({
+    status: 409,
+    body: { code: 409, name: "FreshnessConflictError", description: "A fresh profile could not be fetched", cachedProfileAgeSeconds: 864000 },
+    headers: headers(0, "req-409p"),
+  });
+
+  assert.deepEqual(failure, {
+    message:
+      "No stored copy is as fresh as you asked. The newest is 10 days old (864000 s). To accept it, pass --max-age-seconds 950400. If you want fresher data and accept that it costs more, pass --allow-paid-refresh. If you already passed it, the live lookup did not succeed: run again later. (credits charged: 0, request id: req-409p)",
+    exitCode: 5,
+  });
+});
+
+test("409 of a person without the age asks to raise --max-age-seconds", async () => {
+  const failure = await failureFor({
+    status: 409,
+    body: { code: 409, name: "FreshnessConflictError", description: "A fresh profile could not be fetched" },
+    headers: headers(0, "req-409q"),
+  });
+
+  assert.deepEqual(failure, {
+    message:
+      "No stored copy is as fresh as you asked. To accept an older copy, raise --max-age-seconds. If you want fresher data and accept that it costs more, pass --allow-paid-refresh. If you already passed it, the live lookup did not succeed: run again later. (credits charged: 0, request id: req-409q)",
+    exitCode: 5,
+  });
+});
+
+test("409 of a company with the age of the cached copy tells which --max-age-seconds accepts it", async () => {
   const failure = await failureFor({
     status: 409,
     body: { code: 409, name: "FreshnessConflictError", description: "Freshness conflict", cachedProfileAgeSeconds: 864000 },
     headers: headers(0, "req-409"),
-  });
+  }, { path: "/v3/company" });
 
   assert.deepEqual(failure, {
     message:
@@ -104,12 +132,12 @@ test("409 with the age of the cached copy tells which --max-age-seconds accepts 
   });
 });
 
-test("409 without the age asks to raise --max-age-seconds", async () => {
+test("409 of a company without the age asks to raise --max-age-seconds", async () => {
   const failure = await failureFor({
     status: 409,
     body: { code: 409, name: "FreshnessConflictError", description: "Freshness conflict" },
     headers: headers(0, "req-409b"),
-  });
+  }, { path: "/v3/company" });
 
   assert.deepEqual(failure, {
     message:

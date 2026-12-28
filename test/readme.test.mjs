@@ -41,7 +41,7 @@ function shell(line, { cwd, env }) {
 }
 
 test("the README has the examples this test runs", () => {
-  assert.equal(examples(README).length, 30);
+  assert.equal(examples(README).length, 31);
 });
 
 test("every enrichlayer-v3 example in the README runs and exits with 0", async (t) => {
