@@ -55,9 +55,9 @@ test("company refuses --allow-paid-refresh before any request", async (t) => {
   assert.equal(api.requests.length, 0);
 });
 
-test("a batch line takes allowPaidRefresh as true, \"true\" or \"false\", and a line without it sends nothing", async (t) => {
+test("a batch line takes allowPaidRefresh as true or false, with or without quotes, and a line without it sends nothing", async (t) => {
   const { api, env } = await withApi(t);
-  const file = inputFile(t, [{ profile: "a", allowPaidRefresh: true }, { profile: "b", allowPaidRefresh: "true" }, { profile: "c", allowPaidRefresh: "false" }, { profile: "d" }]);
+  const file = inputFile(t, [{ profile: "a", allowPaidRefresh: true }, { profile: "b", allowPaidRefresh: "true" }, { profile: "c", allowPaidRefresh: "false" }, { profile: "d", allowPaidRefresh: false }, { profile: "e" }]);
 
   const result = await runCli(["person", "--input", file], { env });
 
@@ -66,13 +66,14 @@ test("a batch line takes allowPaidRefresh as true, \"true\" or \"false\", and a 
     { profile: "a", allowPaidRefresh: "true" },
     { profile: "b", allowPaidRefresh: "true" },
     { profile: "c", allowPaidRefresh: "false" },
-    { profile: "d" },
+    { profile: "d", allowPaidRefresh: "false" },
+    { profile: "e" },
   ]);
 });
 
-test("\"false\" in a batch line wins over --allow-paid-refresh on the command", async (t) => {
+test("false in a batch line, with or without quotes, wins over --allow-paid-refresh on the command", async (t) => {
   const { api, env } = await withApi(t);
-  const file = inputFile(t, [{ profile: "a" }, { profile: "b", allowPaidRefresh: "false" }]);
+  const file = inputFile(t, [{ profile: "a" }, { profile: "b", allowPaidRefresh: "false" }, { profile: "c", allowPaidRefresh: false }]);
 
   const result = await runCli(["person", "--input", file, "--allow-paid-refresh"], { env });
 
@@ -80,6 +81,7 @@ test("\"false\" in a batch line wins over --allow-paid-refresh on the command", 
   assert.deepEqual(api.requests.map(({ query }) => query), [
     { profile: "a", allowPaidRefresh: "true" },
     { profile: "b", allowPaidRefresh: "false" },
+    { profile: "c", allowPaidRefresh: "false" },
   ]);
 });
 
@@ -90,7 +92,7 @@ test("another value of allowPaidRefresh, or the parameter on a company line, sto
   const company = await runCli(["company", "--input", inputFile(t, [{ url: COMPANY_URL, allowPaidRefresh: true }])], { env });
 
   const end = "error: The input is not valid; nothing was looked up or charged.\n";
-  assert.deepEqual([person.code, person.stderr], [2, `error: line 1: "allowPaidRefresh": Expected true, "true" or "false".\n${end}`]);
+  assert.deepEqual([person.code, person.stderr], [2, `error: line 1: "allowPaidRefresh": Expected true, false, "true" or "false".\n${end}`]);
   assert.deepEqual([company.code, company.stderr], [2, `error: line 1: "allowPaidRefresh" is not a parameter of /v3/company.\n${end}`]);
   assert.equal(api.requests.length, 0);
 });

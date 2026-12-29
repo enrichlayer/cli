@@ -51,7 +51,7 @@ A key on the command line stays in the shell history and is visible in the list 
 
 Every flag is the API parameter in words joined by hyphens: `maxAgeSeconds` is `--max-age-seconds`, `full_name` is `--full-name`. A section flag takes no value: `--work-email` sends `workEmail=include`, and without it the API leaves the section out. `--allow-paid-refresh` takes no value either: it sends `allowPaidRefresh=true`. `enrichlayer-v3 <command> --help` describes every flag.
 
-The commands and flags follow v3 API 0.8.0.
+The commands and flags follow v3 API 0.10.0.
 
 `person --allow-paid-refresh` allows a live lookup that costs more, when `--max-age-seconds` asks for fresher data than the copy we keep; see [Long calls](#long-calls). `company` does not have this flag.
 
@@ -148,11 +148,11 @@ enrichlayer-v3 person --person-id "$PERSON_ID"
 
 ## Batch input
 
-`--input <file>` runs a command once for every line of a file; `--input -` reads the lines from stdin. It works with every command except `person-search`, `credit-balance` and `limits`, which stop with exit code 2. Every line is one JSON object, with the API parameter names as keys, as the flags are written without the hyphens (`profile`, `workEmail`, `maxAgeSeconds`, `full_name`). A section takes `"include"` or `true`. `allowPaidRefresh` takes `true`, `"true"` or `"false"`; `"false"` turns it off for a line when the command has `--allow-paid-refresh`.
+`--input <file>` runs a command once for every line of a file; `--input -` reads the lines from stdin. It works with every command except `person-search`, `credit-balance` and `limits`, which stop with exit code 2. Every line is one JSON object, with the API parameter names as keys, as the flags are written without the hyphens (`profile`, `workEmail`, `maxAgeSeconds`, `full_name`). A section takes `"include"` or `true`. `allowPaidRefresh` takes `true` or `false`, with or without quotes; `false` turns it off for a line when the command has `--allow-paid-refresh`.
 
 ```jsonl
 {"profile": "williamhgates"}
-{"profile": "https://www.linkedin.com/in/satyanadella/", "workEmail": "include", "maxAgeSeconds": 2592000}
+{"profile": "https://www.linkedin.com/in/satyanadella/", "workEmail": "include"}
 {"email": "jane@example.com"}
 ```
 

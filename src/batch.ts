@@ -14,7 +14,7 @@ export const MAX_PROBLEMS = 10;
 function expected(param: V3Param): string {
   if (param.type === "integer") return expectedNumber(param);
   if (isSection(param)) return 'Expected "include" or true.';
-  if (isSwitch(param)) return 'Expected true, "true" or "false".';
+  if (isSwitch(param)) return 'Expected true, false, "true" or "false".';
   return param.enum ? `Expected one of ${param.enum.join(", ")}.` : "Expected a string.";
 }
 
@@ -27,7 +27,7 @@ function normalize(param: V3Param, value: unknown): string | number | undefined 
       ? value
       : undefined;
   if (value === true && isSection(param)) return "include";
-  if (value === true && isSwitch(param)) return "true";
+  if (typeof value === "boolean" && isSwitch(param)) return String(value);
   if (typeof value !== "string") return undefined;
   return param.enum === undefined || param.enum.includes(value) ? value : undefined;
 }
