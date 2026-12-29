@@ -5,6 +5,8 @@ import { V3ApiError, V3InterruptedError, V3NetworkError, V3TimeoutError } from "
 
 const HOUR_SECONDS = 3_600;
 const DAY_SECONDS = 86_400;
+// The API refreshes an older company at no extra cost, so a 409 with an older copy means that the live lookup failed.
+const COMPANY_PROMISE_SECONDS = 30 * DAY_SECONDS;
 const SUPPORT_EMAIL = "support@enrichlayer.com";
 
 export const EXIT_CODES = {
@@ -85,12 +87,19 @@ function apiFailure(error: V3ApiError, keySource: KeySource): Failure {
       exitCode: EXIT_CODES.key,
     };
   }
+  if (error.status === 404 && error.path === "/v3/job")
+    return { message: `Not found: ${reason}. Check the job posting URL or the jobId.`, exitCode: EXIT_CODES.notFound };
   if (error.status === 404)
     return {
       message: `Not found: ${reason}. Check the identifier (URL, username, email or domain), or look it up by another identifier.`,
       exitCode: EXIT_CODES.notFound,
     };
-  if (error.status === 409 && error.path === "/v3/person") {
+  if (error.status === 409 && error.path === "/v3/company" && typeof age === "number" && age > COMPANY_PROMISE_SECONDS)
+    return {
+      message: `The newest stored copy is ${Math.floor(age / DAY_SECONDS)} days old (${age} s), and a live lookup did not succeed. Run again later, or pass --max-age-seconds ${age + DAY_SECONDS} to accept the stored copy.`,
+      exitCode: EXIT_CODES.notNow,
+    };
+  if (error.status === 409) {
     // The API sends one text for every 409, also when no live lookup was tried, so it is not repeated here.
     // The copy gets older until the next call, so its exact age would be refused again: accept a day more.
     const accept =
@@ -101,13 +110,6 @@ function apiFailure(error: V3ApiError, keySource: KeySource): Failure {
       message: `No stored copy is as fresh as you asked. ${accept} If you want fresher data and accept that it costs more, pass --allow-paid-refresh. If you already passed it, the live lookup did not succeed: run again later.`,
       exitCode: EXIT_CODES.notNow,
     };
-  }
-  if (error.status === 409) {
-    const cached =
-      typeof age === "number"
-        ? ` The newest cached copy is ${Math.floor(age / DAY_SECONDS)} days old (${age} s). Run again later, or pass --max-age-seconds ${age} or more to accept it.`
-        : " Run again later, or raise --max-age-seconds to accept an older cached copy.";
-    return { message: `No copy is fresh enough and a live lookup did not succeed: ${reason}.${cached}`, exitCode: EXIT_CODES.notNow };
   }
   if (error.status === 410)
     return { message: `The search ended: ${reason}. Run again without --next-token.`, exitCode: EXIT_CODES.usage };

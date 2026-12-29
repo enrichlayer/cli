@@ -46,13 +46,35 @@ test("--allow-paid-refresh takes no value: false after it is refused before any 
   assert.equal(api.requests.length, 0);
 });
 
-test("company refuses --allow-paid-refresh before any request", async (t) => {
+test("company --allow-paid-refresh sends allowPaidRefresh=true", async (t) => {
   const { api, env } = await withApi(t);
 
-  const result = await runCli(["company", "--url", COMPANY_URL, "--allow-paid-refresh"], { env });
+  const result = await runCli(["company", "--url", COMPANY_URL, "--max-age-seconds", "60", "--allow-paid-refresh"], { env });
 
-  assert.deepEqual([result.code, result.stdout, result.stderr], [2, "", "error: unknown option '--allow-paid-refresh'\n"]);
-  assert.equal(api.requests.length, 0);
+  assert.equal(result.code, 0);
+  assert.deepEqual(api.requests.map(({ path, query }) => ({ path, query })), [{ path: "/v3/company", query: { url: COMPANY_URL, maxAgeSeconds: "60", allowPaidRefresh: "true" } }]);
+});
+
+test("company without --allow-paid-refresh does not send it, also with a small --max-age-seconds", async (t) => {
+  const { api, env } = await withApi(t);
+
+  const result = await runCli(["company", "--url", COMPANY_URL, "--max-age-seconds", "0"], { env });
+
+  assert.equal(result.code, 0);
+  assert.deepEqual(api.requests.map(({ query }) => query), [{ url: COMPANY_URL, maxAgeSeconds: "0" }]);
+});
+
+test("a company batch line takes allowPaidRefresh, and false wins over the flag on the command", async (t) => {
+  const { api, env } = await withApi(t);
+  const file = inputFile(t, [{ domain: "a.com" }, { domain: "b.com", allowPaidRefresh: false }]);
+
+  const result = await runCli(["company", "--input", file, "--allow-paid-refresh"], { env });
+
+  assert.equal(result.code, 0);
+  assert.deepEqual(api.requests.map(({ query }) => query), [
+    { domain: "a.com", allowPaidRefresh: "true" },
+    { domain: "b.com", allowPaidRefresh: "false" },
+  ]);
 });
 
 test("a batch line takes allowPaidRefresh as true or false, with or without quotes, and a line without it sends nothing", async (t) => {
@@ -85,15 +107,15 @@ test("false in a batch line, with or without quotes, wins over --allow-paid-refr
   ]);
 });
 
-test("another value of allowPaidRefresh, or the parameter on a company line, stops the batch before any request", async (t) => {
+test("another value of allowPaidRefresh, or the parameter on a line of another command, stops the batch before any request", async (t) => {
   const { api, env } = await withApi(t);
 
   const person = await runCli(["person", "--input", inputFile(t, [{ profile: "a", allowPaidRefresh: "include" }])], { env });
-  const company = await runCli(["company", "--input", inputFile(t, [{ url: COMPANY_URL, allowPaidRefresh: true }])], { env });
+  const posts = await runCli(["company-posts", "--input", inputFile(t, [{ url: COMPANY_URL, allowPaidRefresh: true }])], { env });
 
   const end = "error: The input is not valid; nothing was looked up or charged.\n";
   assert.deepEqual([person.code, person.stderr], [2, `error: line 1: "allowPaidRefresh": Expected true, false, "true" or "false".\n${end}`]);
-  assert.deepEqual([company.code, company.stderr], [2, `error: line 1: "allowPaidRefresh" is not a parameter of /v3/company.\n${end}`]);
+  assert.deepEqual([posts.code, posts.stderr], [2, `error: line 1: "allowPaidRefresh" is not a parameter of /v3/company/posts.\n${end}`]);
   assert.equal(api.requests.length, 0);
 });
 

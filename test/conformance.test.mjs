@@ -25,13 +25,14 @@ const FEWEST_FLAGS = {
   "/v3/company/posts": ["--url", "https://www.linkedin.com/company/acme"],
   "/v3/company/search": ["--q", "acme"],
   "/v3/company/logo": ["--q", "acme.com"],
+  "/v3/job": ["--url", "https://www.linkedin.com/jobs/view/1"],
   "/v3/email/prospect": ["--full-name", "Jane Doe", "--domain", "acme.com"],
   "/v3/email/validate": ["--email", "jane@acme.com"],
   "/v3/limits": [],
   "/v3/credit-balance": [],
 };
 
-const ONE_OF = { "/v3/person": ["profile", "email", "twitter", "facebook", "github", "personId"], "/v3/company": ["url", "domain"] };
+const ONE_OF = { "/v3/person": ["profile", "email", "twitter", "facebook", "github", "personId"], "/v3/company": ["url", "domain"], "/v3/job": ["url", "jobId"] };
 
 function bodyParams(path) {
   const schema = spec.paths[path].post?.requestBody?.content?.["application/json"]?.schema ?? {};

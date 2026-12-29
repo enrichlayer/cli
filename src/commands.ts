@@ -11,6 +11,7 @@ export interface CommandDef {
 
 const PERSON_IDENTIFIERS = ["profile", "email", "twitter", "facebook", "github", "personId"];
 const COMPANY_IDENTIFIERS = ["url", "domain"];
+const JOB_IDENTIFIERS = ["url", "jobId"];
 
 function flagOf(name: string): string {
   return `--${name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
@@ -30,15 +31,14 @@ function exactlyOneOf(names: string[]): NonNullable<CommandDef["checkParams"]> {
 
 const SECTIONS = "Section flags add data to the answer and to the cost of the call.";
 
-const PERSON_FRESHNESS = [
-  "--max-age-seconds is the oldest stored copy you accept.",
-  "Leave it out unless you need fresher data: we keep profiles within 90 days for people in the US and 180 days for everyone else, at no extra cost.",
-  "If our copy is within that promise but older than --max-age-seconds, the command fails with a free 409 (exit code 5).",
-  "With --allow-paid-refresh it does a live lookup instead, which costs more and can take up to 5 minutes.",
-].join(" ");
-
-const COMPANY_FRESHNESS =
-  "--max-age-seconds is the oldest cached copy you accept (default 30 days, usually answered in seconds); a small value starts a live lookup, which is slower, costs more and can take up to 5 minutes.";
+function freshness(promise: string): string {
+  return [
+    "--max-age-seconds is the oldest stored copy you accept.",
+    `Leave it out unless you need fresher data: we keep ${promise}, at no extra cost.`,
+    "If our copy is within that promise but older than --max-age-seconds, the command fails with a free 409 (exit code 5).",
+    "With --allow-paid-refresh it does a live lookup instead, which costs more and can take up to 5 minutes.",
+  ].join(" ");
+}
 
 const VERDICTS = "valid, invalid, catchall, malformed or another value";
 
@@ -49,7 +49,7 @@ export const commandDefs: CommandDef[] = [
       "Look up one person by exactly one identifier: --profile (LinkedIn profile URL or username), --email, --twitter, --facebook, --github or --person-id (the personId of a person-search result).",
       SECTIONS,
       "--personal-email and --work-email return only addresses validated as deliverable.",
-      PERSON_FRESHNESS,
+      freshness("profiles within 90 days for people in the US and 180 days for everyone else"),
     ].join(" "),
     checkParams: exactlyOneOf(PERSON_IDENTIFIERS),
   },
@@ -74,7 +74,7 @@ export const commandDefs: CommandDef[] = [
     description: [
       "Look up a company by exactly one identifier: --url (LinkedIn company or showcase page URL) or --domain (website domain, such as microsoft.com).",
       SECTIONS,
-      COMPANY_FRESHNESS,
+      freshness("company profiles within 30 days"),
     ].join(" "),
     checkParams: exactlyOneOf(COMPANY_IDENTIFIERS),
   },
@@ -99,6 +99,16 @@ export const commandDefs: CommandDef[] = [
   {
     path: "/v3/company/logo",
     description: "Find companies by name or domain (--q) and get their logo URLs, with the company name, domain and LinkedIn URL.",
+  },
+  {
+    path: "/v3/job",
+    description: [
+      "Look up one job posting by exactly one identifier: --url (LinkedIn job posting URL) or --job-id (the jobId of an earlier job answer).",
+      "A posting that has closed is still returned, with status closed.",
+      "A job that is not found is not charged (exit code 4).",
+      "A posting too new for our store is fetched when you ask for it; its firstSeenAt, applicantCount and recruiter are null until our store has it.",
+    ].join(" "),
+    checkParams: exactlyOneOf(JOB_IDENTIFIERS),
   },
   {
     path: "/v3/email/prospect",

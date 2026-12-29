@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Enrich Layer API v3",
-    "version": "0.10.0",
+    "version": "0.12.0",
     "description": "Successful requests consume API credits. Failed requests (4xx/5xx) are not charged.",
     "contact": {
       "name": "Enrich Layer support",
@@ -27,6 +27,10 @@
     {
       "name": "company",
       "description": "Company enrichment and search."
+    },
+    {
+      "name": "jobs",
+      "description": "Job postings."
     },
     {
       "name": "email",
@@ -7321,6 +7325,20 @@
             }
           },
           {
+            "name": "allowPaidRefresh",
+            "in": "query",
+            "required": false,
+            "description": "Allow a paid live refresh when maxAgeSeconds asks for fresher data than our freshness promise. Charged only when the refresh succeeds.",
+            "schema": {
+              "default": "false",
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
             "name": "maxAgeSeconds",
             "in": "query",
             "required": false,
@@ -8404,11 +8422,39 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "publishedCountOverTime": {
+                          "description": "Number of job postings the company published in each calendar month, oldest first. The date of each point is its month, as YYYY-MM. A month with no postings has the value 0. Only complete months are listed: a month that is still being counted is left out.",
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "date": {
+                                "type": "string"
+                              },
+                              "value": {
+                                "anyOf": [
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "string"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "date",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          }
                         }
                       },
                       "required": [
                         "count",
-                        "countOverTime"
+                        "countOverTime",
+                        "publishedCountOverTime"
                       ],
                       "additionalProperties": false
                     },
@@ -10238,6 +10284,20 @@
                         "date": "2026-04-01",
                         "value": 37
                       }
+                    ],
+                    "publishedCountOverTime": [
+                      {
+                        "date": "2026-01",
+                        "value": 12
+                      },
+                      {
+                        "date": "2026-02",
+                        "value": 0
+                      },
+                      {
+                        "date": "2026-03",
+                        "value": 9
+                      }
                     ]
                   },
                   "activities": {
@@ -11471,6 +11531,1069 @@
         }
       }
     },
+    "/v3/job": {
+      "get": {
+        "operationId": "getJobV3",
+        "summary": "Job Profile Endpoint",
+        "description": "Look up a job posting by its URL, or by the `jobId` of an earlier response. One of `jobId` and `url` is required, and only one: a request with both is refused. A job that is not found answers 404 and is not charged. A posting stays available after it closes, with `status` `closed`. A posting too new for our store is fetched when you ask for it: such a job comes back with `firstSeenAt`, `applicantCount` and `recruiter` null, which are filled once our store holds it.",
+        "tags": [
+          "jobs"
+        ],
+        "x-codeSamples": [
+          {
+            "id": "curl",
+            "label": "cURL",
+            "lang": "bash",
+            "source": "curl -X GET \"https://api.enrichlayer.com/v3/job?url=https%3A%2F%2Fwww.linkedin.com%2Fjobs%2Fview%2F4485755529\" \\\n  -H \"Authorization: Bearer <YOUR_API_KEY>\""
+          },
+          {
+            "id": "js",
+            "label": "JavaScript",
+            "lang": "js",
+            "source": "const response = await fetch(\"https://api.enrichlayer.com/v3/job?url=https%3A%2F%2Fwww.linkedin.com%2Fjobs%2Fview%2F4485755529\", {\n  headers: { Authorization: \"Bearer YOUR_API_KEY\" }\n});\n\nconst job = await response.json();"
+          },
+          {
+            "id": "go",
+            "label": "Go",
+            "lang": "go",
+            "source": "req, _ := http.NewRequest(\"GET\", \"https://api.enrichlayer.com/v3/job?url=https%3A%2F%2Fwww.linkedin.com%2Fjobs%2Fview%2F4485755529\", nil)\nreq.Header.Set(\"Authorization\", \"Bearer YOUR_API_KEY\")\n\nresp, err := http.DefaultClient.Do(req)"
+          },
+          {
+            "id": "python",
+            "label": "Python",
+            "lang": "python",
+            "source": "import requests\n\nresponse = requests.get(\n    \"https://api.enrichlayer.com/v3/job?url=https%3A%2F%2Fwww.linkedin.com%2Fjobs%2Fview%2F4485755529\",\n    headers={\"Authorization\": \"Bearer YOUR_API_KEY\"},\n)\njob = response.json()"
+          },
+          {
+            "id": "java",
+            "label": "Java",
+            "lang": "java",
+            "source": "HttpRequest request = HttpRequest.newBuilder()\n    .uri(URI.create(\"https://api.enrichlayer.com/v3/job?url=https%3A%2F%2Fwww.linkedin.com%2Fjobs%2Fview%2F4485755529\"))\n    .header(\"Authorization\", \"Bearer YOUR_API_KEY\")\n    .build();\n\nHttpResponse<String> response = HttpClient.newHttpClient()\n    .send(request, HttpResponse.BodyHandlers.ofString());"
+          },
+          {
+            "id": "csharp",
+            "label": "C#",
+            "lang": "csharp",
+            "source": "using var client = new HttpClient();\nclient.DefaultRequestHeaders.Authorization =\n    new AuthenticationHeaderValue(\"Bearer\", \"YOUR_API_KEY\");\n\nvar job = await client.GetStringAsync(\"https://api.enrichlayer.com/v3/job?url=https%3A%2F%2Fwww.linkedin.com%2Fjobs%2Fview%2F4485755529\");"
+          }
+        ],
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "query",
+            "required": false,
+            "description": "jobId from a job response. A value in any other form returns 400. Provide either `jobId` or `url`, not both.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "url",
+            "in": "query",
+            "required": false,
+            "description": "Job posting URL to look up. Provide either `jobId` or `url`, not both.",
+            "example": "https://www.linkedin.com/jobs/view/4485755529",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-EnrichLayer-Credit-Cost": {
+                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "jobId": {
+                      "description": "Opaque job identifier, stable for the same job. Pass it to GET /v3/job as jobId to get the job again. Do not parse or build it.",
+                      "type": "string"
+                    },
+                    "url": {
+                      "description": "URL of the job posting. Pass it to GET /v3/job as url to look the job up.",
+                      "type": "string"
+                    },
+                    "title": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "normalizedTitle": {
+                      "description": "The title in its common form (for example Software Engineer); null when unknown.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "description": {
+                      "description": "Body of the job posting, as plain text.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "company": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "slug": {
+                          "type": "object",
+                          "properties": {
+                            "linkedin": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "twitter": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "facebook": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "crunchbase": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "linkedin",
+                            "twitter",
+                            "facebook",
+                            "crunchbase"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "url": {
+                          "description": "Profile URL of the organization.",
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "slug",
+                        "url"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "location": {
+                      "type": "object",
+                      "properties": {
+                        "country": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "countryIso3": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "countryFullName": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "city": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "state": {
+                          "description": "Region as the source gives it: a code (for example CA) or a name (for example Bavaria).",
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "stateFullName": {
+                          "description": "Full region name (for example California or Bavaria); null when unknown.",
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "postalCode": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "line1": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "rawLocationString": {
+                          "description": "Location as written on the job posting.",
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "coordinates": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "latitude": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "longitude": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "latitude",
+                                "longitude"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "country",
+                        "countryIso3",
+                        "countryFullName",
+                        "city",
+                        "state",
+                        "stateFullName",
+                        "postalCode",
+                        "line1",
+                        "rawLocationString",
+                        "coordinates"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "status": {
+                      "description": "open while the posting is listed; closed once it was taken down.",
+                      "type": "string",
+                      "enum": [
+                        "open",
+                        "closed"
+                      ]
+                    },
+                    "publishedDate": {
+                      "description": "Date as precise as the source gives it: YYYY, YYYY-MM or YYYY-MM-DD.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "firstSeenAt": {
+                      "description": "When we first saw the posting, as an ISO 8601 date and time in UTC; null for a posting fetched moments ago.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "closedAt": {
+                      "description": "When we saw the posting closed, as an ISO 8601 date and time in UTC; null while it is open.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "expiresAt": {
+                      "description": "When the posting is due to expire, as an ISO 8601 date and time in UTC; null when unknown.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "seniority": {
+                      "description": "Seniority as the source words it (for example Associate or Mid-Senior level). Treat the values as text: new ones can appear.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "employmentType": {
+                      "description": "Employment type as the source words it (for example Full-time or Contract). Treat the values as text: new ones can appear.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "industries": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "anyOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "value": {
+                            "type": "string"
+                          },
+                          "primary": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "value",
+                          "primary"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "salary": {
+                      "description": "Salary as stated on the posting; null when the posting states none.",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "range": {
+                              "description": "Salary range [min, max]; an end the posting does not state is null.",
+                              "type": "array",
+                              "items": {
+                                "anyOf": [
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "currency": {
+                              "description": "Three-letter currency code, for example USD.",
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "period": {
+                              "description": "What the amounts are paid per: hour, day, week, month or year.",
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "range",
+                            "currency",
+                            "period"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "applicantCount": {
+                      "description": "Range the number of applicants falls in; null when unknown.",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "range": {
+                              "description": "Applicant-count range [min, max]; max is null for the open-ended top range (201+).",
+                              "type": "array",
+                              "items": {
+                                "anyOf": [
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "range"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "externalJobId": {
+                      "description": "The employer's own identifier for the job; null when unknown.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "requiredExperienceMonths": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "requiredQualification": {
+                      "description": "Education the posting asks for (for example bachelor degree); null when unknown.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "recruiter": {
+                      "description": "Person listed as the recruiter on the posting; null when none is listed.",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "url": {
+                              "description": "Profile URL of the recruiter.",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "url"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "updatedAt": {
+                          "description": "When we last checked the posting, as an ISO 8601 date and time in UTC.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "updatedAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "jobId",
+                    "url",
+                    "title",
+                    "normalizedTitle",
+                    "description",
+                    "company",
+                    "location",
+                    "status",
+                    "publishedDate",
+                    "firstSeenAt",
+                    "closedAt",
+                    "expiresAt",
+                    "seniority",
+                    "employmentType",
+                    "industries",
+                    "salary",
+                    "applicantCount",
+                    "externalJobId",
+                    "requiredExperienceMonths",
+                    "requiredQualification",
+                    "recruiter",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "jobId": "j1_bGlua2VkaW46NDAwMDAwMDAwMQ",
+                  "url": "https://www.linkedin.com/jobs/view/4000000001",
+                  "title": "Senior Data Engineer (Austin)",
+                  "normalizedTitle": "Data Engineer",
+                  "description": "Northwind Analytics is hiring a Senior Data Engineer in Austin.\n\n * Build and run data pipelines\n * Work with analysts and product teams",
+                  "company": {
+                    "name": "Northwind Analytics",
+                    "slug": {
+                      "linkedin": "northwind-analytics-example",
+                      "twitter": null,
+                      "facebook": null,
+                      "crunchbase": null
+                    },
+                    "url": "https://www.linkedin.com/company/northwind-analytics-example"
+                  },
+                  "location": {
+                    "country": "US",
+                    "countryIso3": "USA",
+                    "countryFullName": "United States",
+                    "city": "Austin",
+                    "state": "TX",
+                    "stateFullName": "Texas",
+                    "postalCode": "78701",
+                    "line1": "1 Example Street",
+                    "rawLocationString": "Austin, Texas, United States",
+                    "coordinates": {
+                      "latitude": 30.2672,
+                      "longitude": -97.7431
+                    }
+                  },
+                  "status": "open",
+                  "publishedDate": "2026-04-02",
+                  "firstSeenAt": "2026-04-02T08:15:00.000Z",
+                  "closedAt": null,
+                  "expiresAt": "2026-05-02T08:15:00.000Z",
+                  "seniority": [
+                    "Mid-Senior level"
+                  ],
+                  "employmentType": [
+                    "Full-time"
+                  ],
+                  "industries": [
+                    {
+                      "id": 4,
+                      "value": "Software Development",
+                      "primary": true
+                    },
+                    {
+                      "id": 96,
+                      "value": "Data Infrastructure and Analytics",
+                      "primary": false
+                    }
+                  ],
+                  "salary": {
+                    "range": [
+                      140000,
+                      175000
+                    ],
+                    "currency": "USD",
+                    "period": "year"
+                  },
+                  "applicantCount": {
+                    "range": [
+                      26,
+                      50
+                    ]
+                  },
+                  "externalJobId": "NA-DE-0142",
+                  "requiredExperienceMonths": 60,
+                  "requiredQualification": "bachelor degree",
+                  "recruiter": {
+                    "name": "Jane Doe",
+                    "url": "https://www.linkedin.com/in/jane-doe-example"
+                  },
+                  "meta": {
+                    "updatedAt": "2026-04-20T09:30:00.000Z"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request\n\n`reason`: `validation_error` (a parameter or body field is missing or invalid).",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-EnrichLayer-Credit-Cost": {
+                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Invalid parameters": {
+                    "summary": "Invalid parameters",
+                    "value": {
+                      "code": 400,
+                      "name": "Bad Request",
+                      "description": "Please provide valid parameters",
+                      "reason": "validation_error"
+                    }
+                  },
+                  "Missing identifier": {
+                    "summary": "Missing identifier",
+                    "value": {
+                      "code": 400,
+                      "name": "Bad Request",
+                      "description": "Provide jobId or url",
+                      "reason": "validation_error"
+                    }
+                  },
+                  "Two identifiers": {
+                    "summary": "Two identifiers",
+                    "value": {
+                      "code": 400,
+                      "name": "Bad Request",
+                      "description": "Provide either jobId or url, not both",
+                      "reason": "validation_error"
+                    }
+                  },
+                  "Invalid jobId": {
+                    "summary": "Invalid jobId",
+                    "value": {
+                      "code": 400,
+                      "name": "Bad Request",
+                      "description": "jobId must be a valid jobId, as returned by a job response.",
+                      "reason": "validation_error"
+                    }
+                  },
+                  "Invalid job URL": {
+                    "summary": "Invalid job URL",
+                    "value": {
+                      "code": 400,
+                      "name": "Bad Request",
+                      "description": "url must be a job posting URL, for example https://www.linkedin.com/jobs/view/4485755529",
+                      "reason": "validation_error"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized\n\n`reason`: `invalid_api_key` (the API key or sign-in token is missing, unknown, expired, no longer accepted or for another environment), `v3_api_key_required` (the endpoint takes only a v3 API key).",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-EnrichLayer-Credit-Cost": {
+                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Invalid API key": {
+                    "summary": "Invalid API key",
+                    "value": {
+                      "code": 401,
+                      "name": "Unauthorized",
+                      "description": "Invalid API key",
+                      "reason": "invalid_api_key"
+                    }
+                  },
+                  "v3 API key required": {
+                    "summary": "v3 API key required",
+                    "value": {
+                      "code": 401,
+                      "name": "Unauthorized",
+                      "description": "This endpoint needs a v3 API key (el_v3_…). v3 is in private beta. Contact support for access.",
+                      "reason": "v3_api_key_required"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden\n\n`reason`: `account_suspended` (the account is suspended), `account_deleted` (the account is deleted), `v3_access_required` (the account has no access to the v3 API), `insufficient_credits` (the account has too few credits for the request), `auto_topup_limit_reached` (the account has too few credits, and another auto top-up would pass its limit).",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-EnrichLayer-Credit-Cost": {
+                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Account has been suspended": {
+                    "summary": "Account has been suspended",
+                    "value": {
+                      "code": 403,
+                      "name": "Forbidden",
+                      "description": "Account has been suspended. Please email support@enrichlayer.com for more information.",
+                      "reason": "account_suspended"
+                    }
+                  },
+                  "Account has been deleted": {
+                    "summary": "Account has been deleted",
+                    "value": {
+                      "code": 403,
+                      "name": "Forbidden",
+                      "description": "This account has been deleted. For further assistance, please contact support@enrichlayer.com",
+                      "reason": "account_deleted"
+                    }
+                  },
+                  "No v3 access": {
+                    "summary": "No v3 access",
+                    "value": {
+                      "code": 403,
+                      "name": "Forbidden",
+                      "description": "v3 is in private beta. Contact support for access.",
+                      "reason": "v3_access_required"
+                    }
+                  },
+                  "Insufficient credits": {
+                    "summary": "Insufficient credits",
+                    "value": {
+                      "code": 403,
+                      "name": "Forbidden",
+                      "description": "Insufficient credits. You need 1 credits for this request. Please top-up your credits or modify your request.",
+                      "reason": "insufficient_credits"
+                    }
+                  },
+                  "Auto top-up limit reached": {
+                    "summary": "Auto top-up limit reached",
+                    "value": {
+                      "code": 403,
+                      "name": "Forbidden",
+                      "description": "1000 of the 1000 auto top up limit has been made in the current period. Subsequent auto top ups would exceed the limit.",
+                      "reason": "auto_topup_limit_reached"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found\n\n`reason`: `job_not_found` (no data was found for this job).",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-EnrichLayer-Credit-Cost": {
+                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": 404,
+                  "name": "Not Found",
+                  "description": "Job not found",
+                  "reason": "job_not_found"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests\n\n`reason`: `rate_limit_exceeded` (the account sent too many requests).",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-EnrichLayer-Credit-Cost": {
+                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": 429,
+                  "name": "Too Many Requests",
+                  "description": "Rate limit exceeded. See https://enrichlayer.com/docs/guides/rate-limits",
+                  "reason": "rate_limit_exceeded"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error\n\n`reason`: `internal_error` (the request failed on our side).",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-EnrichLayer-Credit-Cost": {
+                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": 500,
+                  "name": "Internal Server Error",
+                  "description": "Failed to fetch data",
+                  "reason": "internal_error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable\n\n`reason`: `service_unavailable` (a service the request needs is temporarily unavailable).",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "X-EnrichLayer-Credit-Cost": {
+                "$ref": "#/components/headers/X-EnrichLayer-Credit-Cost"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": 503,
+                  "name": "Service Unavailable",
+                  "description": "Billing service unavailable",
+                  "reason": "service_unavailable"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v3/company/async": {
       "get": {
         "operationId": "getCompanyAsyncV3",
@@ -11600,6 +12723,20 @@
               "enum": [
                 "exclude",
                 "include"
+              ]
+            }
+          },
+          {
+            "name": "allowPaidRefresh",
+            "in": "query",
+            "required": false,
+            "description": "Allow a paid live refresh when maxAgeSeconds asks for fresher data than our freshness promise. Charged only when the refresh succeeds.",
+            "schema": {
+              "default": "false",
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
               ]
             }
           },
@@ -12732,11 +13869,39 @@
                                           ],
                                           "additionalProperties": false
                                         }
+                                      },
+                                      "publishedCountOverTime": {
+                                        "description": "Number of job postings the company published in each calendar month, oldest first. The date of each point is its month, as YYYY-MM. A month with no postings has the value 0. Only complete months are listed: a month that is still being counted is left out.",
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "date": {
+                                              "type": "string"
+                                            },
+                                            "value": {
+                                              "anyOf": [
+                                                {
+                                                  "type": "number"
+                                                },
+                                                {
+                                                  "type": "string"
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "date",
+                                            "value"
+                                          ],
+                                          "additionalProperties": false
+                                        }
                                       }
                                     },
                                     "required": [
                                       "count",
-                                      "countOverTime"
+                                      "countOverTime",
+                                      "publishedCountOverTime"
                                     ],
                                     "additionalProperties": false
                                   },
@@ -18609,11 +19774,39 @@
                                     ],
                                     "additionalProperties": false
                                   }
+                                },
+                                "publishedCountOverTime": {
+                                  "description": "Number of job postings the company published in each calendar month, oldest first. The date of each point is its month, as YYYY-MM. A month with no postings has the value 0. Only complete months are listed: a month that is still being counted is left out.",
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "date": {
+                                        "type": "string"
+                                      },
+                                      "value": {
+                                        "anyOf": [
+                                          {
+                                            "type": "number"
+                                          },
+                                          {
+                                            "type": "string"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "date",
+                                      "value"
+                                    ],
+                                    "additionalProperties": false
+                                  }
                                 }
                               },
                               "required": [
                                 "count",
-                                "countOverTime"
+                                "countOverTime",
+                                "publishedCountOverTime"
                               ],
                               "additionalProperties": false
                             },
@@ -22818,7 +24011,7 @@
                                 }
                               },
                               "domain": {
-                                "description": "Company domains, any of them. Each also matches its www form, its registrable domain and any subdomain, so microsoft.com matches news.microsoft.com. No wildcards. A public suffix alone, such as co.uk or github.io, returns 400. At most 100.",
+                                "description": "Company domains, any of them. Each also matches its www form, its registrable domain and any subdomain, so microsoft.com matches news.microsoft.com. A domain also matches the company we link it to, even when that company lists another website. Use profileUrl for an exact company. No wildcards. A public suffix alone, such as co.uk or github.io, returns 400. At most 100.",
                                 "minItems": 1,
                                 "maxItems": 100,
                                 "type": "array",
@@ -23172,7 +24365,7 @@
                                 }
                               },
                               "domain": {
-                                "description": "Company domains, any of them. Each also matches its www form, its registrable domain and any subdomain, so microsoft.com matches news.microsoft.com. No wildcards. A public suffix alone, such as co.uk or github.io, returns 400. At most 100.",
+                                "description": "Company domains, any of them. Each also matches its www form, its registrable domain and any subdomain, so microsoft.com matches news.microsoft.com. A domain also matches the company we link it to, even when that company lists another website. Use profileUrl for an exact company. No wildcards. A public suffix alone, such as co.uk or github.io, returns 400. At most 100. The domain of an email provider, such as gmail.com, matches only companies that list it as their website, so excluding it does not leave out Google's employees.",
                                 "minItems": 1,
                                 "maxItems": 100,
                                 "type": "array",
@@ -30991,11 +32184,39 @@
                                   ],
                                   "additionalProperties": false
                                 }
+                              },
+                              "publishedCountOverTime": {
+                                "description": "Number of job postings the company published in each calendar month, oldest first. The date of each point is its month, as YYYY-MM. A month with no postings has the value 0. Only complete months are listed: a month that is still being counted is left out.",
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "date": {
+                                      "type": "string"
+                                    },
+                                    "value": {
+                                      "anyOf": [
+                                        {
+                                          "type": "number"
+                                        },
+                                        {
+                                          "type": "string"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "date",
+                                    "value"
+                                  ],
+                                  "additionalProperties": false
+                                }
                               }
                             },
                             "required": [
                               "count",
-                              "countOverTime"
+                              "countOverTime",
+                              "publishedCountOverTime"
                             ],
                             "additionalProperties": false
                           },

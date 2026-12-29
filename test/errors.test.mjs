@@ -118,16 +118,30 @@ test("409 of a person without the age asks to raise --max-age-seconds", async ()
   });
 });
 
-test("409 of a company with the age of the cached copy tells which --max-age-seconds accepts it", async () => {
+test("409 of a company with a copy of up to 30 days tells how to accept it and how to pay for a live lookup", async () => {
   const failure = await failureFor({
     status: 409,
-    body: { code: 409, name: "FreshnessConflictError", description: "Freshness conflict", cachedProfileAgeSeconds: 864000 },
+    body: { code: 409, name: "Conflict", description: "A fresh profile could not be fetched", cachedProfileAgeSeconds: 2592000 },
     headers: headers(0, "req-409"),
   }, { path: "/v3/company" });
 
   assert.deepEqual(failure, {
     message:
-      "No copy is fresh enough and a live lookup did not succeed: Freshness conflict. The newest cached copy is 10 days old (864000 s). Run again later, or pass --max-age-seconds 864000 or more to accept it. (credits charged: 0, request id: req-409)",
+      "No stored copy is as fresh as you asked. The newest is 30 days old (2592000 s). To accept it, pass --max-age-seconds 2678400. If you want fresher data and accept that it costs more, pass --allow-paid-refresh. If you already passed it, the live lookup did not succeed: run again later. (credits charged: 0, request id: req-409)",
+    exitCode: 5,
+  });
+});
+
+test("409 of a company with a copy older than 30 days says that the live lookup failed and does not suggest to pay", async () => {
+  const failure = await failureFor({
+    status: 409,
+    body: { code: 409, name: "Conflict", description: "A fresh profile could not be fetched", cachedProfileAgeSeconds: 5184000 },
+    headers: headers(0, "req-409o"),
+  }, { path: "/v3/company" });
+
+  assert.deepEqual(failure, {
+    message:
+      "The newest stored copy is 60 days old (5184000 s), and a live lookup did not succeed. Run again later, or pass --max-age-seconds 5270400 to accept the stored copy. (credits charged: 0, request id: req-409o)",
     exitCode: 5,
   });
 });
@@ -135,13 +149,13 @@ test("409 of a company with the age of the cached copy tells which --max-age-sec
 test("409 of a company without the age asks to raise --max-age-seconds", async () => {
   const failure = await failureFor({
     status: 409,
-    body: { code: 409, name: "FreshnessConflictError", description: "Freshness conflict" },
+    body: { code: 409, name: "Conflict", description: "A fresh profile could not be fetched" },
     headers: headers(0, "req-409b"),
   }, { path: "/v3/company" });
 
   assert.deepEqual(failure, {
     message:
-      "No copy is fresh enough and a live lookup did not succeed: Freshness conflict. Run again later, or raise --max-age-seconds to accept an older cached copy. (credits charged: 0, request id: req-409b)",
+      "No stored copy is as fresh as you asked. To accept an older copy, raise --max-age-seconds. If you want fresher data and accept that it costs more, pass --allow-paid-refresh. If you already passed it, the live lookup did not succeed: run again later. (credits charged: 0, request id: req-409b)",
     exitCode: 5,
   });
 });

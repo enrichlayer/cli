@@ -17,6 +17,7 @@ const ANSWERS = {
   "/v3/company/posts": { posts: [{ title: "We are hiring", url: "https://example.com/posts/1", publishedDate: "2026-11-30", likes: 12, comments: 3 }], page: 1, pageSize: 10, total: 1 },
   "/v3/company/search": [{ companyName: "Acme", domain: { resolved: "acme.com" } }],
   "/v3/company/logo": [{ companyName: "Acme", logoUrl: "https://example.com/acme.png" }],
+  "/v3/job": { jobId: "j1_example", title: "Engineer", status: "open" },
   "/v3/email/prospect": { name: "Satya Nadella", emails: [{ email: "satya@example.com", validity: "valid" }] },
   "/v3/email/validate": { email: "jane@example.com", emailStatus: "valid" },
   "/v3/credit-balance": { creditBalance: 1200 },
@@ -41,7 +42,7 @@ function shell(line, { cwd, env }) {
 }
 
 test("the README has the examples this test runs", () => {
-  assert.equal(examples(README).length, 31);
+  assert.equal(examples(README).length, 33);
 });
 
 test("every enrichlayer-v3 example in the README runs and exits with 0", async (t) => {
