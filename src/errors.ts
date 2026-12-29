@@ -90,6 +90,18 @@ function apiFailure(error: V3ApiError, keySource: KeySource): Failure {
       message: `Not found: ${reason}. Check the identifier (URL, username, email or domain), or look it up by another identifier.`,
       exitCode: EXIT_CODES.notFound,
     };
+  if (error.status === 409 && error.path === "/v3/person") {
+    // The API sends one text for every 409, also when no live lookup was tried, so it is not repeated here.
+    // The copy gets older until the next call, so its exact age would be refused again: accept a day more.
+    const accept =
+      typeof age === "number"
+        ? `The newest is ${Math.floor(age / DAY_SECONDS)} days old (${age} s). To accept it, pass --max-age-seconds ${age + DAY_SECONDS}.`
+        : "To accept an older copy, raise --max-age-seconds.";
+    return {
+      message: `No stored copy is as fresh as you asked. ${accept} If you want fresher data and accept that it costs more, pass --allow-paid-refresh. If you already passed it, the live lookup did not succeed: run again later.`,
+      exitCode: EXIT_CODES.notNow,
+    };
+  }
   if (error.status === 409) {
     const cached =
       typeof age === "number"

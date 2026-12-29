@@ -85,6 +85,11 @@ export function isSection(param: V3Param): boolean {
   return param.enum !== undefined && [...param.enum].sort().join() === "exclude,include" && param.default === "exclude";
 }
 
+/** A parameter that is "true" or "false" and off by default: a flag without a value turns it on. */
+export function isSwitch(param: V3Param): boolean {
+  return param.enum !== undefined && [...param.enum].sort().join() === "false,true" && param.default === "false";
+}
+
 export function expectedNumber({ minimum, maximum }: V3Param): string {
   if (minimum !== undefined && maximum !== undefined) return `Expected a whole number from ${minimum} to ${maximum}.`;
   if (minimum !== undefined) return `Expected a whole number of ${minimum} or more.`;
@@ -107,7 +112,7 @@ function integerParser(param: V3Param): (value: string) => number {
 
 export function optionFor(path: string, param: V3Param): Option {
   const flag = `--${flagFor(param.name)}`;
-  if (isSection(param)) return new Option(flag, param.description);
+  if (isSection(param) || isSwitch(param)) return new Option(flag, param.description);
   const description = param.default === undefined ? param.description : `${param.description} (API default: ${param.default})`;
   const option = new Option(`${flag} <value>`, description);
   if (param.enum) return option.choices(param.enum);
@@ -175,7 +180,7 @@ export function buildProgram({ run: onRun, auth: onAuth, mcpInstall: onMcpInstal
         const given: Record<string, string | number> = {};
         for (const [attribute, param] of params) {
           const value = options[attribute];
-          if (value !== undefined) given[param.name] = value === true ? "include" : (value as string | number);
+          if (value !== undefined) given[param.name] = value === true ? (isSwitch(param) ? "true" : "include") : (value as string | number);
         }
         const input = options.input as string | undefined;
         const problem = input === undefined ? requiredProblem(def.path, given) : null;

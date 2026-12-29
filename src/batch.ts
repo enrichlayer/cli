@@ -2,7 +2,7 @@ import { type CallV3, V3ApiError, V3InterruptedError, V3NetworkError, V3TimeoutE
 import type { CommandDef } from "./commands.js";
 import { describeFailure, EXIT_CODES, type FailureContext } from "./errors.js";
 import { type V3Param, v3Params } from "./generated/v3-params.js";
-import { expectedNumber, isSection } from "./program.js";
+import { expectedNumber, isSection, isSwitch } from "./program.js";
 
 export interface InputLine {
   line: number;
@@ -14,6 +14,7 @@ export const MAX_PROBLEMS = 10;
 function expected(param: V3Param): string {
   if (param.type === "integer") return expectedNumber(param);
   if (isSection(param)) return 'Expected "include" or true.';
+  if (isSwitch(param)) return 'Expected true, false, "true" or "false".';
   return param.enum ? `Expected one of ${param.enum.join(", ")}.` : "Expected a string.";
 }
 
@@ -26,6 +27,7 @@ function normalize(param: V3Param, value: unknown): string | number | undefined 
       ? value
       : undefined;
   if (value === true && isSection(param)) return "include";
+  if (typeof value === "boolean" && isSwitch(param)) return String(value);
   if (typeof value !== "string") return undefined;
   return param.enum === undefined || param.enum.includes(value) ? value : undefined;
 }

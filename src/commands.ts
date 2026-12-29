@@ -30,7 +30,14 @@ function exactlyOneOf(names: string[]): NonNullable<CommandDef["checkParams"]> {
 
 const SECTIONS = "Section flags add data to the answer and to the cost of the call.";
 
-const FRESHNESS =
+const PERSON_FRESHNESS = [
+  "--max-age-seconds is the oldest stored copy you accept.",
+  "Leave it out unless you need fresher data: we keep profiles within 90 days for people in the US and 180 days for everyone else, at no extra cost.",
+  "If our copy is within that promise but older than --max-age-seconds, the command fails with a free 409 (exit code 5).",
+  "With --allow-paid-refresh it does a live lookup instead, which costs more and can take up to 5 minutes.",
+].join(" ");
+
+const COMPANY_FRESHNESS =
   "--max-age-seconds is the oldest cached copy you accept (default 30 days, usually answered in seconds); a small value starts a live lookup, which is slower, costs more and can take up to 5 minutes.";
 
 const VERDICTS = "valid, invalid, catchall, malformed or another value";
@@ -42,7 +49,7 @@ export const commandDefs: CommandDef[] = [
       "Look up one person by exactly one identifier: --profile (LinkedIn profile URL or username), --email, --twitter, --facebook, --github or --person-id (the personId of a person-search result).",
       SECTIONS,
       "--personal-email and --work-email return only addresses validated as deliverable.",
-      FRESHNESS,
+      PERSON_FRESHNESS,
     ].join(" "),
     checkParams: exactlyOneOf(PERSON_IDENTIFIERS),
   },
@@ -59,7 +66,6 @@ export const commandDefs: CommandDef[] = [
       "enrich in the body returns full profiles; every enriched person is charged like the person command, and a page can have at most 25.",
       "Pass the personId of a teaser to person --person-id for its profile.",
       "A change to filters, exclude or enrich between pages ends the search (exit code 2); run it again without --next-token.",
-      "This API is in beta and may change.",
     ].join(" "),
   },
   {
@@ -68,7 +74,7 @@ export const commandDefs: CommandDef[] = [
     description: [
       "Look up a company by exactly one identifier: --url (LinkedIn company or showcase page URL) or --domain (website domain, such as microsoft.com).",
       SECTIONS,
-      FRESHNESS,
+      COMPANY_FRESHNESS,
     ].join(" "),
     checkParams: exactlyOneOf(COMPANY_IDENTIFIERS),
   },

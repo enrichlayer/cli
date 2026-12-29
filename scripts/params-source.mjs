@@ -1,5 +1,11 @@
 // Pure: OpenAPI document → TypeScript source of the v3 command parameters (src/generated/v3-params.ts).
 
+// Paths of the API the CLI has no command for. They may be missing from the spec.
+export const NOT_OFFERED_PATHS = ["/v3/person/async", "/v3/company/async", "/v3/requests/{requestId}"];
+
+// A sentence the CLI adds to what the API says about a parameter.
+const PARAM_NOTES = { allowPaidRefresh: "Use it only when you need fresher data and accept that the call costs more." };
+
 function resolveRef(spec, node) {
   let current = node;
   while (current && typeof current === "object" && typeof current.$ref === "string") {
@@ -61,11 +67,13 @@ const SEVERAL_IDENTIFIERS_SENTENCE = /\s*If several identifiers are given[^.]*(?
 function withDescription(param) {
   const text = param.description?.replace(SEVERAL_IDENTIFIERS_SENTENCE, " ").trim();
   const sentence = text && !/[.!?]$/.test(text) ? `${text}.` : text;
-  return { ...param, description: sentence || undefined };
+  const description = [sentence, PARAM_NOTES[param.name]].filter(Boolean).join(" ");
+  return { ...param, description: description || undefined };
 }
 
 export function renderParams(spec) {
-  const blocks = Object.keys(spec.paths).map((path) => {
+  const offered = Object.keys(spec.paths).filter((path) => !NOT_OFFERED_PATHS.includes(path));
+  const blocks = offered.map((path) => {
     const lines = requestParams(spec, path).map((param) => `    ${JSON.stringify(withDescription(param))},`);
     return `  ${JSON.stringify(path)}: [\n${lines.join("\n")}\n  ],`;
   });

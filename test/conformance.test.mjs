@@ -6,9 +6,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { commandDefs } from "../build/commands.js";
 import { buildProgram, commandName, flagFor, optionFor } from "../build/program.js";
+import { NOT_OFFERED_PATHS } from "../scripts/params-source.mjs";
 import { readSpec } from "../scripts/spec-files.mjs";
 
 const spec = await readSpec();
+const offeredPaths = Object.keys(spec.paths).filter((path) => !NOT_OFFERED_PATHS.includes(path));
 const program = buildProgram({ run: async () => {}, auth: async () => {}, mcpInstall: () => {} });
 const COMMON_FLAGS = ["--format", "--fields", "--api-key", "--dry-run", "--input", "--max-credits", "--skip", "--body"];
 
@@ -51,8 +53,14 @@ function isSection(param) {
   return values !== undefined && [...values].sort().join() === "exclude,include" && param.schema.default === "exclude";
 }
 
+function isSwitch(param) {
+  const values = param.schema.enum;
+  return values !== undefined && [...values].sort().join() === "false,true" && param.schema.default === "false";
+}
+
 function sample(param) {
   const flag = `--${flagFor(param.name)}`;
+  if (isSwitch(param)) return { args: [flag], sent: "true" };
   if (isSection(param)) return { args: [flag], sent: "include" };
   if (param.schema.enum) return { args: [flag, param.schema.enum[0]], sent: param.schema.enum[0] };
   if (param.schema.type === "integer") {
@@ -79,8 +87,8 @@ test("flag names are the spec names in words joined by hyphens", () => {
   );
 });
 
-test("there is one command for every path of the v3 spec, and no command for a path it does not have", () => {
-  const paths = Object.keys(spec.paths).sort();
+test("there is one command for every path of the v3 spec except the ones not offered, and no command for a path it does not have", () => {
+  const paths = [...offeredPaths].sort();
 
   assert.deepEqual(commandDefs.map((def) => def.path).sort(), paths);
   assert.deepEqual(
@@ -91,7 +99,7 @@ test("there is one command for every path of the v3 spec, and no command for a p
 });
 
 test("every command has a flag for each spec parameter and no other", () => {
-  for (const path of Object.keys(spec.paths)) {
+  for (const path of offeredPaths) {
     const command = commandFor(path);
     const params = specParams(path);
     const flags = command.options.map((option) => option.long);
@@ -104,8 +112,8 @@ test("every command has a flag for each spec parameter and no other", () => {
     assert.equal(new Set(flags).size, flags.length, `${path}: flag names repeat`);
     for (const param of params) {
       const option = command.options.find((candidate) => candidate.long === `--${flagFor(param.name)}`);
-      assert.equal(option.isBoolean(), isSection(param), `${path} ${param.name}: section switch`);
-      if (param.schema.enum && !isSection(param)) assert.deepEqual(option.argChoices, param.schema.enum, `${path} ${param.name}: allowed values`);
+      assert.equal(option.isBoolean(), isSection(param) || isSwitch(param), `${path} ${param.name}: flag without a value`);
+      if (param.schema.enum && !isSection(param) && !isSwitch(param)) assert.deepEqual(option.argChoices, param.schema.enum, `${path} ${param.name}: allowed values`);
     }
   }
 });
@@ -113,7 +121,7 @@ test("every command has a flag for each spec parameter and no other", () => {
 test("a command without a parameter the spec requires is refused before any request, and the other flags are enough otherwise", async (t) => {
   const { api, env } = await withApi(t);
 
-  for (const path of Object.keys(spec.paths)) {
+  for (const path of offeredPaths) {
     for (const param of specParams(path).filter((candidate) => candidate.required === true)) {
       const flag = `--${flagFor(param.name)}`;
       const at = FEWEST_FLAGS[path].indexOf(flag);
@@ -130,7 +138,7 @@ test("a command without a parameter the spec requires is refused before any requ
 test("whole numbers outside the spec bounds are refused before any request, and the bounds pass", async (t) => {
   const { api, env } = await withApi(t);
 
-  for (const path of Object.keys(spec.paths)) {
+  for (const path of offeredPaths) {
     for (const param of specParams(path).filter((candidate) => candidate.schema.type === "integer")) {
       const flag = `--${flagFor(param.name)}`;
       const base = [commandName(path), ...FEWEST_FLAGS[path]];
@@ -157,7 +165,7 @@ test("whole numbers outside the spec bounds are refused before any request, and 
 test("a command sends every given parameter under its spec name, and nothing else", async (t) => {
   const { api, env } = await withApi(t);
 
-  for (const path of Object.keys(spec.paths)) {
+  for (const path of offeredPaths) {
     const params = specParams(path);
     const oneOf = ONE_OF[path] ?? [undefined];
     const sentNames = new Set();
