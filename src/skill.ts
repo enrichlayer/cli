@@ -82,6 +82,7 @@ Every field except \`linkedinUrl\` can be null, also the two inside \`domain\`.
 - \`--allow-paid-refresh\` does a live lookup that costs more. Pass it only after the user agreed to the extra cost. The same goes for \`allowPaidRefresh\` in a line of \`--input\`.
 - Before more than five paid calls, or a paid run with \`--input\` (one call per line), tell the user how many calls it takes and wait for a yes.
 - Give a paid run with \`--input\` a limit: \`--max-credits <n>\` stops it before the next call once \`n\` credits are charged. The last call can go over \`n\`.
+- A \`person-search\` costs no credits without \`enrich\`. With \`enrich\` in \`--body\` every enriched profile is paid, up to 25 in one call, and \`--max-credits\` is not available. Tell the user the largest number of profiles first (\`pageSize\`, 10 by default, for each page) and wait for a yes.
 - Free calls, such as \`company-logo\`, \`company-posts\`, \`limits\` and \`credit-balance\`, need no yes.
 
 ## All commands

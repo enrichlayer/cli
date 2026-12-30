@@ -94,6 +94,7 @@ test("the skill asks the user before it spends credits on a paid refresh, many c
   assert.match(text, /^- `--allow-paid-refresh` .*Pass it only after the user agreed to the extra cost\./m);
   assert.match(text, /^- Before more than five paid calls, or a paid run with `--input` .*tell the user how many calls it takes and wait for a yes\.$/m);
   assert.match(text, /^- Give a paid run with `--input` a limit: `--max-credits <n>` stops it before the next call/m);
+  assert.match(text, /^- .*With `enrich` in `--body` every enriched profile is paid, up to 25 in one call, and `--max-credits` is not available\. Tell the user the largest number of profiles first .* and wait for a yes\.$/m);
   assert.match(section(stdout, "Errors"), /^\| 5 \| 409 \| .*`--allow-paid-refresh` .*ask the user first\. \|$/m);
 });
 
