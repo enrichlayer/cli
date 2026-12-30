@@ -1,6 +1,6 @@
 # Enrich Layer v3 CLI
 
-Command-line client for the Enrich Layer v3 API: person and company profiles, people search, company search and logos, work email search, email validation and the credit balance. It is a separate tool from the v2 CLI (`el`).
+Command-line client for the Enrich Layer v3 API: person and company profiles, people search, company search and logos, job postings, work email search, email validation and the credit balance. It is a separate tool from the v2 CLI (`el`).
 
 ## Install
 
@@ -40,10 +40,11 @@ A key on the command line stays in the shell history and is visible in the list 
 |---|---|---|
 | `person` | `GET /v3/person` | exactly one of `--profile`, `--email`, `--twitter`, `--facebook`, `--github`, `--person-id`; sections `--social-link`, `--phone-number`, `--personal-email`, `--work-email`, `--career-insight`, `--developer-profile`, `--activities`; `--max-age-seconds`, `--allow-paid-refresh` |
 | `person-search` | `POST /v3/person/search` | `--body` (required: a JSON file, or `-` for stdin); `--page-size` (0–100), `--next-token` |
-| `company` | `GET /v3/company` | exactly one of `--url`, `--domain`; sections `--funding`, `--exits`, `--acquisitions`, `--extra`, `--activities`; `--max-age-seconds` |
+| `company` | `GET /v3/company` | exactly one of `--url`, `--domain`; sections `--funding`, `--exits`, `--acquisitions`, `--extra`, `--activities`; `--max-age-seconds`, `--allow-paid-refresh` |
 | `company-posts` | `GET /v3/company/posts` | `--url` (required); `--page` (from 1), `--page-size` (1–100) |
 | `company-search` | `GET /v3/company/search` | `--q` (required) |
 | `company-logo` | `GET /v3/company/logo` | `--q` (required) |
+| `job` | `GET /v3/job` | exactly one of `--url`, `--job-id` |
 | `email-prospect` | `GET /v3/email/prospect` | `--full-name`, or `--first-name` and/or `--last-name`, together with `--domain`; `--limit` (1–10) |
 | `email-validate` | `GET /v3/email/validate` | `--email` (required) |
 | `credit-balance` | `GET /v3/credit-balance` | none |
@@ -51,9 +52,11 @@ A key on the command line stays in the shell history and is visible in the list 
 
 Every flag is the API parameter in words joined by hyphens: `maxAgeSeconds` is `--max-age-seconds`, `full_name` is `--full-name`. A section flag takes no value: `--work-email` sends `workEmail=include`, and without it the API leaves the section out. `--allow-paid-refresh` takes no value either: it sends `allowPaidRefresh=true`. `enrichlayer-v3 <command> --help` describes every flag.
 
-The commands and flags follow v3 API 0.10.0.
+The commands and flags follow v3 API 0.12.0.
 
-`person --allow-paid-refresh` allows a live lookup that costs more, when `--max-age-seconds` asks for fresher data than the copy we keep; see [Long calls](#long-calls). `company` does not have this flag.
+`--allow-paid-refresh` of `person` and `company` allows a live lookup that costs more, when `--max-age-seconds` asks for fresher data than the copy we keep; see [Long calls](#long-calls).
+
+v3 API 0.12.0 added two things. `job` looks up one job posting by its LinkedIn URL or by the `jobId` of an earlier answer; a posting that has closed is still returned, with `status` `closed`, and a job that is not found is a free 404. `company` takes `--allow-paid-refresh`, with the same rule as `person`.
 
 v3 API 0.8.0 added two things. `company --domain` looks a company up by its website domain in place of `--url`; a domain no company is known for is a free 404. `limits` prints the rate limits of the account, how much of each is left and the credit balance; the call is free and does not count against any limit.
 
@@ -71,6 +74,7 @@ echo '{"filters":{"location":{"countryCode":["GH"]}},"pageSize":5}' | enrichlaye
 enrichlayer-v3 company --url https://www.linkedin.com/company/microsoft --funding
 enrichlayer-v3 company-posts --url https://www.linkedin.com/company/microsoft --page-size 10
 enrichlayer-v3 company-search --q microsoft
+enrichlayer-v3 job --url https://www.linkedin.com/jobs/view/4485755529
 enrichlayer-v3 email-prospect --full-name "Satya Nadella" --domain microsoft.com
 enrichlayer-v3 email-validate --email jane@example.com
 enrichlayer-v3 company --domain microsoft.com
@@ -295,9 +299,10 @@ For `person`, leave out `--max-age-seconds` unless you need fresher data: we kee
 
 ```sh
 enrichlayer-v3 person --profile williamhgates --max-age-seconds 604800 --allow-paid-refresh
+enrichlayer-v3 company --domain microsoft.com --max-age-seconds 604800 --allow-paid-refresh
 ```
 
-`company` answers from a cached copy no older than `--max-age-seconds` (30 days by default). A small value starts a live lookup, which costs more.
+`company` follows the same rule, and we keep company profiles within 30 days. A 409 with an older copy means that a live lookup was tried and did not succeed.
 
 In a terminal, a line on stderr shows how long the call has been waiting.
 
