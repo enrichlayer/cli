@@ -11,7 +11,7 @@ import { readSpec } from "../scripts/spec-files.mjs";
 
 const spec = await readSpec();
 const offeredPaths = Object.keys(spec.paths).filter((path) => !NOT_OFFERED_PATHS.includes(path));
-const program = buildProgram({ run: async () => {}, auth: async () => {}, mcpInstall: () => {} });
+const program = buildProgram({ run: async () => {}, auth: async () => {}, mcpInstall: () => {}, skillGet: () => {}, skillVersion: () => {}, setup: async () => {} });
 const COMMON_FLAGS = ["--format", "--fields", "--api-key", "--dry-run", "--input", "--max-credits", "--skip", "--body"];
 
 const BODY_FILE = join(mkdtempSync(join(tmpdir(), "enrichlayer-cli-conformance-")), "body.json");
@@ -93,7 +93,7 @@ test("there is one command for every path of the v3 spec except the ones not off
 
   assert.deepEqual(commandDefs.map((def) => def.path).sort(), paths);
   assert.deepEqual(
-    program.commands.map((command) => command.name()).filter((name) => !["auth", "mcp"].includes(name)).sort(),
+    program.commands.map((command) => command.name()).filter((name) => !["auth", "mcp", "setup", "skill"].includes(name)).sort(),
     paths.map((path) => path.slice("/v3/".length).replaceAll("/", "-")).sort(),
   );
   assert.deepEqual(Object.keys(FEWEST_FLAGS).sort(), paths);

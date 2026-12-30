@@ -4,6 +4,7 @@ import { VERSION } from "./config.js";
 import { type V3Param, type V3Path, v3Params } from "./generated/v3-params.js";
 import { MCP_CLIENTS, type McpClient } from "./mcp-install.js";
 import { FORMATS, type Format } from "./output.js";
+import { skillText } from "./skill.js";
 
 export interface CommandRun {
   def: CommandDef;
@@ -143,13 +144,27 @@ export interface McpInstallRun {
   force: boolean;
 }
 
+export interface SkillGetRun {
+  text: string;
+  output?: string;
+}
+
+export interface SetupRun {
+  client?: McpClient;
+  apiKey?: string;
+  json: boolean;
+}
+
 export interface Handlers {
   run: (run: CommandRun) => Promise<void>;
   auth: (action: AuthAction, options?: AuthOptions) => Promise<void>;
   mcpInstall: (run: McpInstallRun) => void;
+  skillGet: (run: SkillGetRun) => void;
+  skillVersion: () => void;
+  setup: (run: SetupRun) => Promise<void>;
 }
 
-export function buildProgram({ run: onRun, auth: onAuth, mcpInstall: onMcpInstall }: Handlers): Command {
+export function buildProgram({ run: onRun, auth: onAuth, mcpInstall: onMcpInstall, skillGet: onSkillGet, skillVersion: onSkillVersion, setup: onSetup }: Handlers): Command {
   const program = new Command("enrichlayer-v3")
     .description(DESCRIPTION)
     .version(VERSION)
@@ -225,5 +240,23 @@ export function buildProgram({ run: onRun, auth: onAuth, mcpInstall: onMcpInstal
     .action((client: McpClient | undefined, options: { dryRun?: boolean; force?: boolean }) =>
       onMcpInstall({ client, dryRun: options.dryRun === true, force: options.force === true }),
     );
+
+  program
+    .command("setup")
+    .description(
+      "Check whether an API key or a sign-in is available and show the next step. It checks this machine only and makes no network call, so it does not tell whether the API accepts the key. Exits with 3 when there is nothing to use. The key itself is not printed.",
+    )
+    .addOption(new Option("--client <agent>", "The agent to set up, to show its skills folder in the next step.").choices(MCP_CLIENTS))
+    .addOption(new Option("--format <name>", "Output format: text (default) or json.").choices(["text", "json"]))
+    .option("--api-key <key>", "API key; without it, ENRICHLAYER_API_KEY, the key file or the sign-in is checked")
+    .action((options: { client?: McpClient; format?: string; apiKey?: string }) => onSetup({ client: options.client, apiKey: options.apiKey, json: options.format === "json" }));
+
+  const skill = program.command("skill").description("Get the skill file (SKILL.md) that teaches an agent to use this CLI.");
+  skill
+    .command("get")
+    .description("Print the agent skill (SKILL.md), or write it to a file with --output. A file that is already there is replaced.")
+    .option("-o, --output <path>", "Write the skill to this file and create its folders")
+    .action((options: { output?: string }) => onSkillGet({ text: skillText(program), output: options.output }));
+  skill.command("version").description("Print the version of the skill, which is the version of the CLI.").action(() => onSkillVersion());
   return program;
 }

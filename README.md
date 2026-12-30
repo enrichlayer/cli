@@ -238,6 +238,19 @@ On a machine with a screen it opens the sign-in page in the browser and prints t
 
 The sign-in is kept in `session.json` in the same folder as the key file, with mode 0600. A call stops with exit code 3 when other users can read it, when a link or a folder is in its place, or when it is damaged; the error says how to fix it. The CLI renews the sign-in by itself before it expires, and once more if the API rejects it.
 
+## Setting up an agent
+
+`enrichlayer-v3 skill get` prints a skill, a `SKILL.md` file that teaches an agent to use this CLI: how to sign in, how to find company logos, what every command is for and what to do on an error. With `-o` it writes the file, creates its folders and replaces a skill that is already there. The skill carries the version of the CLI, which `skill version` prints, so write it again after an update.
+
+`enrichlayer-v3 setup` shows whether a key or a sign-in is available, where it comes from and what to do next. It takes the credential in the order of [API key](#api-key), makes no network call and never prints the key. `--client` puts the skills folder of `claude-code`, `codex`, `vscode` or `cursor` in the next step, and `--format json` prints the result as JSON. It exits with 3 when there is no credential, or one that cannot be used.
+
+```sh
+enrichlayer-v3 setup --client claude-code
+enrichlayer-v3 skill get
+enrichlayer-v3 skill get -o ~/.claude/skills/enrichlayer/SKILL.md
+enrichlayer-v3 skill version
+```
+
 ## MCP server
 
 `enrichlayer-v3 mcp install <client>` adds the hosted Enrich Layer v3 MCP server, `https://mcp.enrichlayer.com/mcp`, to an MCP client under the name `enrichlayer`. The client then signs in through the browser, so the command reads no API key and writes none. A server added earlier as `enrichlayer-v3` with the address `https://mcp.enrichlayer.com/v3/mcp` keeps working and does not need to be added again. If you do add it again, remove the `enrichlayer-v3` entry, or the client has the same server twice.
@@ -273,7 +286,7 @@ To remove the server, use the client itself, for example `claude mcp remove enri
 | Code | Meaning |
 |---|---|
 | 0 | the answer arrived, or `--dry-run` passed |
-| 1 | unexpected error, or `mcp install` did not add the server |
+| 1 | unexpected error, `mcp install` did not add the server, or `skill get` could not write the file |
 | 2 | wrong flags or values, including a request the API rejected as invalid (400) and a `person-search` that ended between pages (410) |
 | 3 | API key, sign-in or account: no key and no sign-in, a malformed key, a key file or a sign-in file that cannot be used, a rejected key or sign-in (401), a sign-in that was declined, expired or revoked, access denied or not enough credits (403) |
 | 4 | not found (404) |
