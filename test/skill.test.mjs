@@ -71,6 +71,33 @@ test("every command the skill names exists", async () => {
   }
 });
 
+/** The text of one section of the skill, without its heading. */
+function section(text, heading) {
+  const found = text.split(/^## /m).find((part) => part.startsWith(`${heading}\n`));
+  assert.ok(found, `no section "${heading}"`);
+  return found.slice(heading.length);
+}
+
+test("the skill asks the user before it installs or updates anything", async () => {
+  const { stdout } = await runCli(["skill", "get"]);
+  const text = section(stdout, "Check the version first");
+  const ask = text.indexOf("ask the user before you install or update anything. After a yes, update both");
+
+  assert.ok(ask !== -1 && ask < text.indexOf("npm install -g"), text);
+});
+
+test("the skill asks the user before it spends credits on a paid refresh, many calls or a batch", async () => {
+  const { stdout } = await runCli(["skill", "get"]);
+  const text = section(stdout, "Credits: ask before you spend");
+
+  assert.ok(stdout.indexOf("## Credits: ask before you spend") < stdout.indexOf("## All commands"));
+  assert.match(text, /^- `--allow-paid-refresh` .*Pass it only after the user agreed to the extra cost\./m);
+  assert.match(text, /^- Before more than five paid calls, or a paid run with `--input` .*tell the user how many calls it takes and wait for a yes\.$/m);
+  assert.match(text, /^- Give a paid run with `--input` a limit: `--max-credits <n>` stops it before the next call/m);
+  assert.match(text, /^- .*With `enrich` in `--body` every enriched profile is paid, up to 25 in one call, and `--max-credits` is not available\. Tell the user the largest number of profiles first .* and wait for a yes\.$/m);
+  assert.match(section(stdout, "Errors"), /^\| 5 \| 409 \| .*`--allow-paid-refresh` .*ask the user first\. \|$/m);
+});
+
 test("the skill has no em or en dash", async () => {
   const { stdout } = await runCli(["skill", "get"]);
 

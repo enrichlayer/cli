@@ -35,7 +35,7 @@ Use the \`enrichlayer-v3\` command. A call prints JSON on stdout; an error print
 
 ## Check the version first
 
-Compare \`enrichlayer-v3 --version\` with \`metadata.version\` above. If the command is missing or the two differ, update both and read this file again. \`<path>\` is where this file is saved:
+Compare \`enrichlayer-v3 --version\` with \`metadata.version\` above. If the command is missing or the two differ, ask the user before you install or update anything. After a yes, update both and read this file again. \`<path>\` is where this file is saved:
 
 \`\`\`sh
 npm install -g @enrichlayer/cli-v3@latest
@@ -76,6 +76,14 @@ Every field except \`linkedinUrl\` can be null, also the two inside \`domain\`.
 - There are up to 10 matches, ranked by headcount, so the first one can be the wrong company. Check that \`companyName\` and \`domain\` fit the query before you use a logo.
 - If a domain gives an empty list or the wrong company, try again with the company name without the TLD: \`acme.io\` becomes \`--q acme\`.
 - An empty list means "no match". It is not an error, and the exit code is 0.
+
+## Credits: ask before you spend
+
+- \`--allow-paid-refresh\` does a live lookup that costs more. Pass it only after the user agreed to the extra cost. The same goes for \`allowPaidRefresh\` in a line of \`--input\`.
+- Before more than five paid calls, or a paid run with \`--input\` (one call per line), tell the user how many calls it takes and wait for a yes.
+- Give a paid run with \`--input\` a limit: \`--max-credits <n>\` stops it before the next call once \`n\` credits are charged. The last call can go over \`n\`.
+- A \`person-search\` costs no credits without \`enrich\`. With \`enrich\` in \`--body\` every enriched profile is paid, up to 25 in one call, and \`--max-credits\` is not available. Tell the user the largest number of profiles first (\`pageSize\`, 10 by default, for each page) and wait for a yes.
+- Free calls, such as \`company-logo\`, \`company-posts\`, \`limits\` and \`credit-balance\`, need no yes.
 
 ## All commands
 
