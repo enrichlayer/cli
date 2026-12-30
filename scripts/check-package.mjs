@@ -53,6 +53,9 @@ try {
     dryRun.status === 0 ? request.url : dryRun.stderr.trim(),
   );
 
+  const skill = run(bin, ["skill", "get"], { env: cliEnv, cwd: work });
+  check("the installed CLI prints the agent skill with this version", skill.status === 0 && skill.stdout.includes(`\n  version: "${version}"\n`), skill.stderr.trim());
+
   const viaNpx = run("npx", ["--yes", `./${packed.filename}`, "--version"], { env: { ...npmEnv, HOME: home }, cwd: work });
   check("npx finds the one command in the archive", viaNpx.status === 0 && viaNpx.stdout === `${version}\n`, viaNpx.stdout.trim() || viaNpx.stderr.trim());
 } finally {

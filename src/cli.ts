@@ -1,17 +1,19 @@
 #!/usr/bin/env node
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { CommanderError } from "commander";
 import { type Credentials, DASHBOARD_URL, isKeyInEnv, isValidKey, SIGN_IN_SOURCE } from "./auth/api-key.js";
 import { errorCode, keyFilePath, readKeyFile, removeKeyFile, saveKeyFile } from "./auth/key-file.js";
 import { defaultStore, resolveCredentials, SignInCredentials, sessionDir } from "./auth/sign-in.js";
 import { MAX_PROBLEMS, parseInput, runBatch, summarize } from "./batch.js";
 import { createV3Client, requestUrl } from "./client.js";
-import { apiBaseUrl, REQUEST_TIMEOUT_MS, RETRY_DELAYS_MS, USER_AGENT } from "./config.js";
+import { apiBaseUrl, REQUEST_TIMEOUT_MS, RETRY_DELAYS_MS, USER_AGENT, VERSION } from "./config.js";
 import { cutOffAdvice, describeFailure, EXIT_CODES } from "./errors.js";
 import { v3Params } from "./generated/v3-params.js";
 import { applyInstall, describePlan, MCP_CLIENTS, planInstall } from "./mcp-install.js";
 import { render } from "./output.js";
-import { type AuthAction, type AuthOptions, buildProgram, type CommandRun, commandName, isBatchable, type McpInstallRun, renamedFlagsProblem, splitAssignments } from "./program.js";
+import { type AuthAction, type AuthOptions, buildProgram, type CommandRun, commandName, isBatchable, type McpInstallRun, renamedFlagsProblem, type SetupRun, type SkillGetRun, splitAssignments } from "./program.js";
+import { checkSetup, setupLines } from "./setup.js";
 import { login, logout, type SignInDeps, signInStatus } from "./sign-in-commands.js";
 
 const FIELDS_FORMATS = ["table", "csv"];
@@ -295,6 +297,27 @@ function mcpInstall({ client, dryRun, force }: McpInstallRun): void {
   if (error) fail(error, EXIT_CODES.unexpected);
 }
 
+function skillGet({ text, output }: SkillGetRun): void {
+  if (output === undefined) {
+    process.stdout.write(text);
+    return;
+  }
+  try {
+    mkdirSync(dirname(output), { recursive: true });
+    writeFileSync(output, text);
+  } catch (error) {
+    return fail(`Could not write the skill to ${output} (${errorCode(error)}).`, EXIT_CODES.unexpected);
+  }
+  say(`Wrote the Enrich Layer skill ${VERSION} to ${output}.`);
+}
+
+async function setup({ client, apiKey, json }: SetupRun): Promise<void> {
+  const report = await checkSetup({ apiKey, client });
+  if (json) printJson(report);
+  else for (const line of setupLines(report)) say(line);
+  if (report.credential.status !== "available") process.exitCode = EXIT_CODES.key;
+}
+
 for (const stream of [process.stdout, process.stderr]) {
   stream.on("error", (error: NodeJS.ErrnoException) => {
     if (error.code === "EPIPE") process.exit();
@@ -307,7 +330,7 @@ const renamedFlags = renamedFlagsProblem(args);
 if (renamedFlags) fail(renamedFlags, EXIT_CODES.usage);
 else
   try {
-    await buildProgram({ run, auth, mcpInstall }).parseAsync(args, { from: "user" });
+    await buildProgram({ run, auth, mcpInstall, skillGet, skillVersion: () => say(VERSION), setup }).parseAsync(args, { from: "user" });
   } catch (error) {
     if (error instanceof CommanderError) process.exitCode = error.exitCode === 0 ? EXIT_CODES.ok : EXIT_CODES.usage;
     else fail(error instanceof Error ? error.message : String(error), EXIT_CODES.unexpected);
